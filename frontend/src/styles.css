@@ -1,0 +1,604 @@
+:root {
+  --lake: #12394a;
+  --lake-hover: #1d4d62;
+  --lake-soft: #456270;
+  --glass: #cfe3e6;
+  --mist: #f1f6f7;
+  --in: #0a7358;
+  --marigold: #f5c451;
+  --alert: #a93424;
+  --display: "Bricolage Grotesque Variable", sans-serif;
+  --body: "Hanken Grotesk Variable", sans-serif;
+
+  /* What the ledger is drawn with. The login panel swaps these for its dark background. */
+  --text-soft: var(--lake-soft);
+  --rule: rgb(18 57 74 / 0.1);
+  --centre-line: var(--glass);
+  --bar-out: var(--lake);
+  --bar-in: var(--in);
+
+  --edge: 1.5rem;
+  --ease: 150ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  color: var(--lake);
+  background: white;
+  font-family: var(--body);
+  line-height: 1.5;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+h1,
+h2,
+.wordmark,
+.auth-pitch {
+  font-family: var(--display);
+  font-weight: 500;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 1.75rem;
+  line-height: 2rem;
+}
+
+h2 {
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+:focus-visible {
+  outline: 2px solid var(--lake);
+  outline-offset: 2px;
+}
+
+input {
+  width: 100%;
+  height: 2.75rem;
+  padding: 0 0.75rem;
+  background: white;
+  border: 1px solid var(--lake-soft);
+  border-radius: 8px;
+}
+
+input::placeholder {
+  color: var(--lake-soft);
+  opacity: 1;
+}
+
+.button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  color: white;
+  background: var(--lake);
+  border: 1px solid var(--lake);
+  border-radius: 8px;
+  font-weight: 500;
+  transition:
+    background-color var(--ease),
+    transform var(--ease);
+}
+
+.button:enabled:hover {
+  background: var(--lake-hover);
+}
+
+.button:enabled:active {
+  transform: scale(0.98);
+}
+
+.button-secondary {
+  color: var(--lake);
+  background: transparent;
+  border-color: var(--lake-soft);
+}
+
+.button-secondary:enabled:hover {
+  background: rgb(207 227 230 / 0.5);
+}
+
+.link-button {
+  min-height: 2rem;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.link-button,
+a {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentcolor 40%, transparent);
+  text-underline-offset: 0.25em;
+  transition: text-decoration-color var(--ease);
+}
+
+.link-button:enabled:hover,
+a:hover {
+  text-decoration-color: currentcolor;
+}
+
+.hint {
+  color: var(--text-soft);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.error {
+  color: var(--alert);
+}
+
+.wordmark {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+}
+
+.page-message {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  padding: 2rem var(--edge);
+}
+
+/* Sign up and log in */
+
+.auth {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100dvh;
+}
+
+.auth-intro {
+  --text-soft: #a9c5cd;
+  --rule: rgb(255 255 255 / 0.12);
+  --centre-line: rgb(255 255 255 / 0.3);
+  --bar-out: var(--glass);
+  --bar-in: var(--marigold);
+
+  display: flex;
+  flex-direction: column;
+  gap: 3rem;
+  min-width: 0;
+  padding: clamp(1.5rem, 4vw, 3.5rem);
+  padding-bottom: 0;
+  color: white;
+  background: var(--lake);
+}
+
+.auth-pitch {
+  max-width: 16ch;
+  font-size: clamp(1.75rem, 4vw, 3.5rem);
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+}
+
+/* The preview fills whatever height is left and runs past the bottom edge. */
+.auth-intro .preview {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.auth-form {
+  display: grid;
+  align-content: center;
+  gap: 1rem;
+  width: 100%;
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 2rem var(--edge);
+}
+
+.auth-form h1 {
+  margin-bottom: 0.5rem;
+}
+
+.auth-form label {
+  display: grid;
+  gap: 0.5rem;
+  font-weight: 500;
+}
+
+.auth-form label input {
+  font-weight: 400;
+}
+
+/* The password rule belongs to the field above it. */
+.auth-form label + .hint {
+  margin-top: -0.5rem;
+}
+
+/* Signed in */
+
+.top-bar {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  height: 3.5rem;
+  padding: 0 var(--edge);
+  color: white;
+  background: var(--lake);
+}
+
+/* Lake on lake would hide the focus ring. */
+.top-bar :focus-visible {
+  outline-color: var(--marigold);
+}
+
+.top-bar-email {
+  overflow: hidden;
+  margin-left: auto;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top-bar .link-button {
+  flex: none;
+}
+
+.welcome {
+  display: grid;
+  grid-template-columns: minmax(0, 26rem) minmax(0, 44rem);
+  align-items: center;
+  justify-content: center;
+  gap: clamp(3rem, 7vw, 6rem);
+  min-height: calc(100dvh - 3.5rem);
+  padding: 3rem var(--edge);
+}
+
+.welcome-text {
+  display: grid;
+  justify-items: start;
+  gap: 1.25rem;
+}
+
+.welcome h1 {
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.connect {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+}
+
+.home {
+  display: grid;
+  grid-template-columns: 17.5rem minmax(0, 1fr);
+  min-height: calc(100dvh - 3.5rem);
+}
+
+/* Account buttons have 0.75rem of padding, and everything else is inset to match, so all
+   the text in the sidebar starts on one line. */
+.accounts {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 1.5rem calc(var(--edge) - 0.75rem);
+  background: var(--mist);
+}
+
+.accounts > .connect,
+.bank > :not(.account) {
+  margin-inline: 0.75rem;
+}
+
+.account {
+  display: grid;
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  transition: background-color var(--ease);
+}
+
+.bank .hint + .account {
+  margin-top: 0.5rem;
+}
+
+.account:hover {
+  background: rgb(207 227 230 / 0.5);
+}
+
+.account[aria-pressed="true"] {
+  background: var(--glass);
+}
+
+.account-all {
+  margin-top: 0;
+  font-weight: 500;
+}
+
+.account-mask {
+  color: var(--lake-soft);
+  white-space: nowrap;
+}
+
+.account-balance {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.bank-actions {
+  display: flex;
+  gap: 1rem;
+  padding-top: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.ledger {
+  width: 100%;
+  max-width: 84rem;
+  padding: 1.5rem clamp(1.5rem, 3vw, 2.5rem) 4rem;
+}
+
+.ledger-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+  margin-bottom: 1.5rem;
+}
+
+.ledger-head input {
+  max-width: 17rem;
+}
+
+.ledger-empty {
+  padding: 0.5rem 0;
+}
+
+.ledger > .button {
+  margin-top: 1.5rem;
+}
+
+/* The ledger. Every row shares one column grid, and a single centre line runs unbroken
+   behind all of them: money out grows to its left, and money in to its right. */
+
+.ledger-frame {
+  container-type: inline-size;
+}
+
+.ledger-lines {
+  --bars: clamp(8rem, 32cqw, 24rem);
+  --amount: 7rem;
+  --gap: 1rem;
+
+  position: relative;
+}
+
+.ledger-lines::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  right: calc(var(--amount) + var(--gap) + var(--bars) / 2 - 1px);
+  width: 2px;
+  background: var(--centre-line);
+}
+
+.ledger-key,
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--bars) var(--amount);
+  column-gap: var(--gap);
+}
+
+.ledger-key {
+  color: var(--text-soft);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.ledger-key p {
+  display: grid;
+  grid-column: 2;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+
+.ledger-key span:first-child {
+  text-align: right;
+}
+
+.ledger-day + .ledger-day {
+  padding-top: 1.5rem;
+}
+
+.ledger-day h2 {
+  padding-bottom: 0.25rem;
+}
+
+/* The rule is a shadow so that it adds nothing to the row height. */
+.row {
+  align-items: center;
+  padding: 0.5rem 0;
+  box-shadow: inset 0 1px var(--rule);
+}
+
+.row-name {
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+.tag {
+  margin-left: 0.5rem;
+  padding: 0 0.375rem;
+  color: var(--text-soft);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.bar {
+  position: relative;
+  height: 0.75rem;
+}
+
+.bar::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: calc(var(--bar) / 2);
+}
+
+.bar-out::after {
+  right: 50%;
+  background: var(--bar-out);
+  border-radius: 2px 0 0 2px;
+}
+
+.bar-in::after {
+  left: 50%;
+  background: var(--bar-in);
+  border-radius: 0 2px 2px 0;
+}
+
+.row-amount {
+  text-align: right;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.row-amount-in {
+  color: var(--bar-in);
+}
+
+.preview {
+  min-width: 0;
+}
+
+.preview > .hint {
+  margin-bottom: 0.5rem;
+}
+
+/* On a phone there is no room for bars beside the text, so each bar moves under its row
+   and starts from the matching edge. */
+@container (max-width: 34rem) {
+  .ledger-lines::before,
+  .ledger-key {
+    display: none;
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0.5rem;
+    padding-bottom: 0.75rem;
+    box-shadow: none;
+  }
+
+  .bar {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    height: 4px;
+    background: var(--rule);
+  }
+
+  .bar::after {
+    width: var(--bar);
+    border-radius: 0;
+  }
+
+  .bar-out::after {
+    right: auto;
+    left: 0;
+  }
+
+  .bar-in::after {
+    right: 0;
+    left: auto;
+  }
+}
+
+@media (max-width: 56rem) {
+  .auth {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .auth-intro {
+    gap: 2rem;
+    padding-bottom: 2rem;
+  }
+
+  /* The form matters more than the preview when they can't sit side by side. */
+  .auth-intro .preview {
+    display: none;
+  }
+
+  .auth-form {
+    align-content: start;
+  }
+
+  .welcome {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  .home {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 40rem) {
+  :root {
+    --edge: 1.25rem;
+  }
+
+  .auth-intro,
+  .ledger {
+    padding-inline: var(--edge);
+  }
+
+  .ledger-head input {
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

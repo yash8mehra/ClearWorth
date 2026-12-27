@@ -1,0 +1,112 @@
+import datetime as dt
+import uuid
+from decimal import Decimal
+
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    LargeBinary,
+    Numeric,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    type_annotation_map = {
+        dt.datetime: DateTime(timezone=True),
+        Decimal: Numeric(14, 2),
+    }
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    email: Mapped[str] = mapped_column(unique=True)
+    password_hash: Mapped[str]
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class AuthSession(Base):
+    __tablename__ = "auth_sessions"
+
+    token_hash: Mapped[bytes] = mapped_column(LargeBinary, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    expires_at: Mapped[dt.datetime]
+
+
+class BankConnection(Base):
+    __tablename__ = "bank_connections"
+    __table_args__ = (UniqueConstraint("id", "user_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    provider: Mapped[str]
+    provider_item_id: Mapped[str] = mapped_column(unique=True)
+    access_token_encrypted: Mapped[bytes]
+    institution_name: Mapped[str]
+    # syncing, ok, needs_reconnect or error
+    status: Mapped[str] = mapped_column(default="syncing")
+    sync_cursor: Mapped[str | None]
+    last_synced_at: Mapped[dt.datetime | None]
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class Account(Base):
+    __tablename__ = "accounts"
+    # Foreign keys include user_id, so a row can never hang off another user's parent row.
+    __table_args__ = (
+        UniqueConstraint("id", "user_id"),
+        ForeignKeyConstraint(
+            ["connection_id", "user_id"],
+            ["bank_connections.id", "bank_connections.user_id"],
+            ondelete="CASCADE",
+        ),
+        Index("ix_accounts_connection_id", "connection_id"),
+        Index("ix_accounts_user_id", "user_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID]
+    connection_id: Mapped[uuid.UUID]
+    provider_account_id: Mapped[str] = mapped_column(unique=True)
+    name: Mapped[str]
+    mask: Mapped[str | None]
+    type: Mapped[str]
+    subtype: Mapped[str | None]
+    current_balance: Mapped[Decimal | None]
+    available_balance: Mapped[Decimal | None]
+    currency: Mapped[str | None]
+
+
+class Transaction(Base):
+    __tablename__ = "transactions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_id", "user_id"], ["accounts.id", "accounts.user_id"], ondelete="CASCADE"
+        ),
+        Index("ix_transactions_user_id_date_id", "user_id", "date", "id"),
+        Index("ix_transactions_account_id", "account_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID]
+    account_id: Mapped[uuid.UUID]
+    provider_transaction_id: Mapped[str] = mapped_column(unique=True)
+    date: Mapped[dt.date]
+    name: Mapped[str]
+    merchant_name: Mapped[str | None]
+    # Plaid's convention: positive is money out, negative is money in.
+    amount: Mapped[Decimal]
+    currency: Mapped[str | None]
+    category: Mapped[str | None]
+    category_detail: Mapped[str | None]
+    pending: Mapped[bool]

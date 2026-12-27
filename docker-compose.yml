@@ -1,0 +1,73 @@
+x-backend: &backend
+  build: ./backend
+  image: clearworth-backend
+  restart: unless-stopped
+  environment: &backend-env
+    DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?Run python scripts/setup_env.py first}@db:5432/clearworth
+    REDIS_URL: redis://redis:6379/0
+    RQ_REDIS_URL: redis://redis:6379/0
+    TOKEN_ENCRYPTION_KEYS: ${TOKEN_ENCRYPTION_KEYS:?Run python scripts/setup_env.py first}
+    PLAID_CLIENT_ID: ${PLAID_CLIENT_ID:-}
+    PLAID_SECRET: ${PLAID_SECRET:-}
+    # This setup is served over plain http on your own computer.
+    COOKIE_SECURE: "false"
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: clearworth
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -U postgres -d clearworth -h 127.0.0.1
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: redis-cli ping
+      interval: 2s
+      retries: 30
+
+  api:
+    <<: *backend
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: python -c "import urllib.request as r; r.urlopen('http://localhost:8000/api/health')"
+      interval: 3s
+      retries: 30
+
+  # Runs sync jobs from the Redis queue, including delayed ones and retries.
+  worker:
+    <<: *backend
+    command: rq worker sync --with-scheduler
+    depends_on:
+      api: { condition: service_healthy }
+
+  # Queues a sync of every bank connection every six hours.
+  scheduler:
+    <<: *backend
+    command: rq cron app.schedule
+    depends_on:
+      api: { condition: service_healthy }
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  db:
+  redis:
