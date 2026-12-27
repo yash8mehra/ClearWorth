@@ -13,8 +13,7 @@ export function signedMoney(amount: string, currency: string | null): string {
 
 /** "2026-01-02" is a calendar day, so build it from its parts to avoid a time zone shift. */
 export function day(date: string, today = new Date()): string {
-  const [year = 0, month = 1, dayOfMonth = 1] = date.split("-").map(Number);
-  const value = new Date(year, month - 1, dayOfMonth);
+  const value = fromParts(date);
   const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   const daysAgo = Math.round((midnight.getTime() - value.getTime()) / 86_400_000);
   if (daysAgo === 0) return "Today";
@@ -23,7 +22,43 @@ export function day(date: string, today = new Date()): string {
     weekday: "short",
     month: "short",
     day: "numeric",
-    year: year === today.getFullYear() ? undefined : "numeric",
+    year: value.getFullYear() === today.getFullYear() ? undefined : "numeric",
+  });
+}
+
+/** The calendar day where the visitor is, as "2026-01-02". */
+export function isoDate(date: Date): string {
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** The first day of the current month, which is how reports name a month. */
+export function thisMonth(): string {
+  return `${isoDate(new Date()).slice(0, 7)}-01`;
+}
+
+function fromParts(date: string): Date {
+  const [year = 0, month = 1, dayOfMonth = 1] = date.split("-").map(Number);
+  return new Date(year, month - 1, dayOfMonth);
+}
+
+/** "2026-01-01" becomes "January 2026". */
+export function monthName(date: string): string {
+  return fromParts(date).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+}
+
+/** "2026-01-02" becomes "Jan 2", for dates close enough that the year is obvious. */
+export function dayOfYear(date: string): string {
+  return fromParts(date).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+/** "2026-01-02" becomes "Jan 2", with the year if it isn't this one. */
+export function shortDate(date: string, today = new Date()): string {
+  const value = fromParts(date);
+  return value.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: value.getFullYear() === today.getFullYear() ? undefined : "numeric",
   });
 }
 

@@ -28,10 +28,5 @@ export function App() {
       </Routes>
     );
   }
-  return (
-    <Routes>
-      <Route path="/" element={<HomePage user={me.data} />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
-  );
+  return <HomePage user={me.data} />;
 }

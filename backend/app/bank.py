@@ -186,13 +186,13 @@ _DEMO_MONTHLY = {
 
 
 class DemoProvider:
-    """Invents a steady 90-day history, then a few new transactions for each new day.
+    """Invents a steady 180-day history, then a few new transactions for each new day.
 
     The cursor is the last date returned, and a day's transactions depend only on the
     connection and the date, so repeated syncs agree with each other.
     """
 
-    HISTORY_DAYS = 90
+    HISTORY_DAYS = 180
     DAYS_PER_PAGE = 30
 
     def create_link_token(self, user_id: uuid.UUID) -> str:

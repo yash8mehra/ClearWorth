@@ -2,7 +2,10 @@
 queue are what they check. Set TEST_DATABASE_URL and TEST_REDIS_URL to throwaway ones:
 both are wiped between tests."""
 
+import datetime as dt
 import os
+import uuid
+from decimal import Decimal
 
 from cryptography.fernet import Fernet
 
@@ -24,10 +27,11 @@ from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from rq import SimpleWorker  # noqa: E402
 from rq.timeouts import TimerDeathPenalty  # noqa: E402
-from sqlalchemy import text  # noqa: E402
+from sqlalchemy import select, text  # noqa: E402
 
 from app.db import get_engine, system_session  # noqa: E402
 from app.main import app  # noqa: E402
+from app.models import Account, BankConnection, Transaction, User  # noqa: E402
 from app.queue import get_queue, get_redis  # noqa: E402
 
 PASSWORD = "correct horse battery"
@@ -82,3 +86,49 @@ def connect_bank(run_worker):
         return response.json()["id"]
 
     return connect
+
+
+@pytest.fixture
+def add_transactions():
+    """Save exact transactions for a user, given as (date, name, amount, category, extras)."""
+
+    def add(email: str, *rows: tuple) -> None:
+        with system_session() as db:
+            user_id = db.scalar(select(User.id).where(User.email == email))
+            connection = BankConnection(
+                id=uuid.uuid4(),
+                user_id=user_id,
+                provider="demo",
+                provider_item_id=str(uuid.uuid4()),
+                access_token_encrypted=b"",
+                institution_name="Test Bank",
+                status="ok",
+            )
+            db.add(connection)
+            db.flush()
+            account = Account(
+                id=uuid.uuid4(),
+                user_id=user_id,
+                connection_id=connection.id,
+                provider_account_id=str(uuid.uuid4()),
+                name="Checking",
+                type="depository",
+            )
+            db.add(account)
+            db.flush()
+            for date, name, amount, category, *extras in rows:
+                values = {"currency": "USD", "pending": False} | (extras[0] if extras else {})
+                db.add(
+                    Transaction(
+                        user_id=user_id,
+                        account_id=account.id,
+                        provider_transaction_id=str(uuid.uuid4()),
+                        date=dt.date.fromisoformat(date),
+                        name=name,
+                        amount=Decimal(amount),
+                        category=category,
+                        **values,
+                    )
+                )
+
+    return add

@@ -69,7 +69,8 @@ a {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
   color: inherit;
 }
@@ -88,7 +89,8 @@ button:disabled {
   outline-offset: 2px;
 }
 
-input {
+input,
+select {
   width: 100%;
   height: 2.75rem;
   padding: 0 0.75rem;
@@ -189,7 +191,7 @@ a:hover {
   --rule: rgb(255 255 255 / 0.12);
   --centre-line: rgb(255 255 255 / 0.3);
   --bar-out: var(--glass);
-  --bar-in: var(--marigold);
+  --bar-in: #86dcb4;
 
   display: flex;
   flex-direction: column;
@@ -259,6 +261,24 @@ a:hover {
 /* Lake on lake would hide the focus ring. */
 .top-bar :focus-visible {
   outline-color: var(--marigold);
+}
+
+.top-bar nav {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.top-bar nav a {
+  padding: 0.25rem 0;
+  text-decoration: none;
+}
+
+.top-bar nav a:hover,
+.top-bar nav a[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-color: currentcolor;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.5em;
 }
 
 .top-bar-email {
@@ -392,6 +412,262 @@ a:hover {
 
 .ledger > .button {
   margin-top: 1.5rem;
+}
+
+/* Dashboard */
+
+.sr-only {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.money-in {
+  color: var(--in);
+}
+
+.amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard {
+  display: grid;
+  gap: 2.5rem;
+  max-width: 84rem;
+  margin: 0 auto;
+  padding: 2rem clamp(1.25rem, 3vw, 2.5rem) 4rem;
+}
+
+.totals-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+}
+
+.month-steps {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem clamp(2rem, 6vw, 5rem);
+  margin: 1rem 0 0.5rem;
+}
+
+.figures dt {
+  color: var(--text-soft);
+}
+
+.figures dd {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.dashboard-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3rem clamp(2.5rem, 5vw, 5rem);
+  align-items: start;
+}
+
+.dashboard-columns h2 {
+  margin-bottom: 0.5rem;
+  font-size: 1.25rem;
+}
+
+.dashboard-columns h2 + .hint:not(.trend-key) {
+  margin-bottom: 0.75rem;
+}
+
+/* A name and an amount, with an optional bar and details underneath. */
+.measure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  padding: 0.625rem 0;
+  box-shadow: inset 0 1px var(--rule);
+}
+
+.measure > :first-child,
+.measure > :nth-child(2) {
+  font-weight: 500;
+}
+
+/* Details with nothing beside them can use the full width. */
+.measure > .hint:last-child:not(.amount) {
+  grid-column: 1 / -1;
+}
+
+.track {
+  grid-column: 1 / -1;
+  height: 0.5rem;
+  background: var(--mist);
+  border-radius: 2px;
+}
+
+.track > span {
+  display: block;
+  height: 100%;
+  background: var(--bar-out);
+  border-radius: 2px;
+}
+
+.track-over > span {
+  background: var(--alert);
+}
+
+.measure-actions {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.875rem;
+}
+
+.budget-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  padding: 1rem 0;
+  box-shadow: inset 0 1px var(--rule);
+}
+
+.budget-form label {
+  display: grid;
+  flex: 1 1 9rem;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.budget-form > p {
+  flex: 1 0 100%;
+  font-weight: 500;
+}
+
+.budget-form .link-button {
+  min-height: 2.75rem;
+}
+
+.trend {
+  container-type: inline-size;
+}
+
+.trend-key,
+.trend-bars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.trend-key {
+  gap: 1.5rem;
+  margin: 0 7rem 0.25rem 15rem;
+}
+
+.trend-key span:first-child {
+  text-align: right;
+}
+
+.trend-row {
+  display: grid;
+  grid-template-columns: 9rem 5.5rem minmax(0, 1fr) 6.5rem;
+  align-items: center;
+  column-gap: 0.5rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.5rem 0 0;
+  text-align: left;
+  background: none;
+  border: 0;
+  box-shadow: inset 0 1px var(--rule);
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--ease);
+}
+
+.trend-row:hover {
+  background: var(--mist);
+}
+
+.trend-row[aria-pressed="true"] {
+  background: var(--glass);
+}
+
+.trend-row[aria-pressed="true"] .trend-month {
+  font-weight: 600;
+}
+
+.trend-month {
+  padding-left: 0.5rem;
+}
+
+.trend-out,
+.trend-in {
+  text-align: right;
+}
+
+.trend-bars > span {
+  display: flex;
+}
+
+/* The centre line. Both halves start from it. */
+.trend-bars > span:first-child {
+  justify-content: flex-end;
+  border-right: 2px solid var(--centre-line);
+}
+
+.trend-row[aria-pressed="true"] .trend-bars > span:first-child {
+  border-color: var(--lake-soft);
+}
+
+.trend-bars > span > span {
+  height: 0.75rem;
+}
+
+.trend-bar-out {
+  background: var(--bar-out);
+  border-radius: 2px 0 0 2px;
+}
+
+.trend-bar-in {
+  background: var(--bar-in);
+  border-radius: 0 2px 2px 0;
+}
+
+.trend > .hint {
+  margin-top: 0.75rem;
+}
+
+/* With less room, the bars get their own line under the numbers. */
+@container (max-width: 36rem) {
+  .trend-key {
+    margin-inline: 0.5rem;
+  }
+
+  .trend-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0.375rem 1rem;
+    padding: 0.625rem 0.5rem;
+  }
+
+  .trend-month {
+    padding-left: 0;
+  }
+
+  .trend-bars {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
 }
 
 /* The ledger. Every row shares one column grid, and a single centre line runs unbroken
@@ -577,8 +853,9 @@ a:hover {
     align-content: start;
   }
 
-  .home {
-    grid-template-columns: 1fr;
+  .home,
+  .dashboard-columns {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -594,6 +871,39 @@ a:hover {
 
   .ledger-head input {
     max-width: none;
+  }
+
+  .figures {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .figures dd {
+    font-size: 1.375rem;
+  }
+
+  /* The page links move to their own line, and the email makes room. */
+  .top-bar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 1.25rem;
+    height: auto;
+    padding-block: 0.5rem;
+  }
+
+  .top-bar nav {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .top-bar nav a {
+    padding: 0.5rem 0;
+  }
+
+  .top-bar-email {
+    display: none;
   }
 }
 

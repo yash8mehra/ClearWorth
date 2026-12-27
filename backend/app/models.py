@@ -110,3 +110,13 @@ class Transaction(Base):
     category: Mapped[str | None]
     category_detail: Mapped[str | None]
     pending: Mapped[bool]
+
+
+class Budget(Base):
+    __tablename__ = "budgets"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    category: Mapped[str] = mapped_column(primary_key=True)
+    monthly_limit: Mapped[Decimal]

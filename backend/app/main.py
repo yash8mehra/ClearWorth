@@ -3,12 +3,14 @@ from sqlalchemy import text
 
 from app.db import system_session
 from app.queue import get_redis
-from app.routes import auth, connections, transactions
+from app.routes import auth, budgets, connections, reports, transactions
 
 app = FastAPI(title="ClearWorth", docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.include_router(auth.router)
 app.include_router(connections.router)
 app.include_router(transactions.router)
+app.include_router(reports.router)
+app.include_router(budgets.router)
 
 
 @app.get("/api/health")

@@ -1,5 +1,10 @@
-# Secrets
+# Secrets. .env.example is a blank template, so it stays in git.
 .env
+.env.*
+!.env.example
+
+# Personal editor settings
+.vscode/
 
 # Python
 __pycache__/

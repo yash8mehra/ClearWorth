@@ -1,4 +1,5 @@
 import type { Transaction } from "./api";
+import { isoDate } from "./format";
 import { Ledger } from "./Ledger";
 
 // The same merchants as the demo bank in backend/app/bank.py.
@@ -15,9 +16,7 @@ const SAMPLE: [daysAgo: number, name: string, category: string, amount: string, 
 
 function dateDaysAgo(days: number): string {
   const now = new Date();
-  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days);
-  const pad = (part: number) => String(part).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days));
 }
 
 /** Shows what ClearWorth does before there is a bank to show. Screen readers skip it. */

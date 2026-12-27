@@ -1,4 +1,5 @@
-"""Walk through step 1 on a running copy that uses the demo bank: sign up, connect, sync."""
+"""Walk through a running copy that uses the demo bank: sign up, connect a bank,
+sync, then check the dashboard and a budget."""
 
 import json
 import secrets
@@ -39,4 +40,11 @@ assert status == "ok", f"The sync ended as {status}"
 
 found = len(call("GET", "/api/transactions")["transactions"])
 assert found, "No transactions arrived"
-print(f"Signed up, connected the demo bank and got {found} transactions on the first page.")
+
+months = call("GET", "/api/reports/summary")["months"]
+assert any(float(month["spending"]) for month in months), "The dashboard has no spending"
+assert call("GET", "/api/reports/recurring")["items"], "No recurring bills were found"
+call("PUT", "/api/budgets/FOOD_AND_DRINK", {"limit": "400"})
+assert call("GET", "/api/budgets")["budgets"], "The budget was not saved"
+print(f"Signed up, connected the demo bank, got {found} transactions on the first page,")
+print(f"{len(months)} months of reports and a saved budget.")

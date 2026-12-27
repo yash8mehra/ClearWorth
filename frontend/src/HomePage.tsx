@@ -1,15 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { Navigate, NavLink, Route, Routes } from "react-router";
 
-import { api, type User } from "./api";
+import { api, BANK_DATA, type User } from "./api";
 import { ConnectBank } from "./ConnectBank";
-import { ConnectionPanel } from "./ConnectionPanel";
+import { Dashboard } from "./Dashboard";
 import { LedgerPreview } from "./LedgerPreview";
-import { Transactions } from "./Transactions";
+import { TransactionsPage } from "./TransactionsPage";
 
 export function HomePage({ user }: { user: User }) {
   const queryClient = useQueryClient();
-  const [accountId, setAccountId] = useState<string | null>(null);
 
   const connections = useQuery({
     queryKey: ["connections"],
@@ -27,21 +27,27 @@ export function HomePage({ user }: { user: User }) {
     },
   });
 
-  // Reload transactions whenever a sync saves something new.
+  // Reload transactions and reports whenever a sync saves something new.
   const lastSynced = connections.data?.connections.map((c) => c.last_synced_at).join();
   useEffect(() => {
-    if (lastSynced) void queryClient.invalidateQueries({ queryKey: ["transactions"] });
+    if (lastSynced) void queryClient.invalidateQueries({ queryKey: [BANK_DATA] });
   }, [lastSynced, queryClient]);
 
   const data = connections.data;
-  const accounts = data?.connections.flatMap((connection) => connection.accounts) ?? [];
-  // Disconnecting a bank can remove the account that was selected.
-  const selected = accounts.find((account) => account.id === accountId) ?? null;
+  const connected = data && data.connections.length > 0;
 
   return (
     <>
       <header className="top-bar">
         <p className="wordmark">ClearWorth</p>
+        {connected && (
+          <nav>
+            <NavLink to="/" end>
+              Dashboard
+            </NavLink>
+            <NavLink to="/transactions">Transactions</NavLink>
+          </nav>
+        )}
         <p className="top-bar-email">{user.email}</p>
         <button className="link-button" onClick={() => logOut.mutate()}>
           Log out
@@ -70,31 +76,12 @@ export function HomePage({ user }: { user: User }) {
         </main>
       )}
 
-      {data && data.connections.length > 0 && (
-        <main className="home">
-          <aside className="accounts" aria-label="Accounts">
-            <button
-              className="account account-all"
-              aria-pressed={selected === null}
-              onClick={() => setAccountId(null)}
-            >
-              All accounts
-            </button>
-            {data.connections.map((connection) => (
-              <ConnectionPanel
-                key={connection.id}
-                connection={connection}
-                selectedId={selected?.id ?? null}
-                onSelect={setAccountId}
-              />
-            ))}
-            <ConnectBank provider={data.provider} secondary />
-          </aside>
-          <Transactions
-            account={selected}
-            syncing={data.connections.some((connection) => connection.status === "syncing")}
-          />
-        </main>
+      {connected && (
+        <Routes>
+          <Route path="/" element={<Dashboard connections={data.connections} />} />
+          <Route path="/transactions" element={<TransactionsPage {...data} />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       )}
     </>
   );

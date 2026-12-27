@@ -1,7 +1,7 @@
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
 
-import { type Account, api, type TransactionPage } from "./api";
+import { type Account, api, BANK_DATA, type TransactionPage } from "./api";
 import { Ledger } from "./Ledger";
 
 export function Transactions({ account, syncing }: { account: Account | null; syncing: boolean }) {
@@ -10,7 +10,7 @@ export function Transactions({ account, syncing }: { account: Account | null; sy
   const accountId = account?.id ?? null;
 
   const query = useInfiniteQuery({
-    queryKey: ["transactions", accountId, search],
+    queryKey: [BANK_DATA, "transactions", accountId, search],
     queryFn: ({ pageParam }) => api.transactions({ accountId, search }, pageParam),
     initialPageParam: undefined as TransactionPage | undefined,
     getNextPageParam: (page) => (page.next_id ? page : undefined),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { barLength, category, day, signedMoney } from "./format";
+import { barLength, category, day, isoDate, monthName, shortDate, signedMoney } from "./format";
 
 describe("signedMoney", () => {
   it("marks money in with a plus and leaves money out plain", () => {
@@ -21,6 +21,13 @@ describe("day", () => {
     expect(day("2026-01-01", today)).toBe("Yesterday");
     expect(day("2025-12-30", today)).toBe("Tue, Dec 30, 2025");
   });
+});
+
+it("names months and dates without a time zone shift", () => {
+  expect(monthName("2026-01-01")).toBe("January 2026");
+  expect(shortDate("2026-03-01", new Date(2026, 5, 1))).toBe("Mar 1");
+  expect(shortDate("2025-12-31", new Date(2026, 0, 1))).toBe("Dec 31, 2025");
+  expect(isoDate(new Date(2026, 0, 2, 23, 59))).toBe("2026-01-02");
 });
 
 it("turns bank category codes into words", () => {

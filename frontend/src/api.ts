@@ -1,3 +1,5 @@
+import { isoDate } from "./format";
+
 export type User = { email: string };
 
 export type Account = {
@@ -40,6 +42,44 @@ export type TransactionPage = {
   next_date: string | null;
   next_id: string | null;
 };
+
+export type MonthSummary = {
+  /** The first day of the month. */
+  month: string;
+  income: string;
+  spending: string;
+  /** Largest first. An amount is below zero when refunds were larger than purchases. */
+  categories: { category: string; amount: string }[];
+  not_counted_in: string;
+  not_counted_out: string;
+};
+
+export type Summary = {
+  currency: string | null;
+  other_currency_count: number;
+  history_start: string | null;
+  /** Oldest first, with no gaps. */
+  months: MonthSummary[];
+};
+
+export type RecurringItem = {
+  name: string;
+  category: string;
+  amount: string;
+  previous_amount: string | null;
+  varies: boolean;
+  every: string;
+  last_date: string;
+  next_date: string;
+  monthly_cost: string;
+};
+
+export type Recurring = { currency: string | null; monthly_total: string; items: RecurringItem[] };
+
+export type Budget = { category: string; limit: string };
+
+/** Starts the cache key of everything worked out from transactions, so one call reloads it all. */
+export const BANK_DATA = "bank-data";
 
 export class ApiError extends Error {
   constructor(
@@ -100,4 +140,13 @@ export const api = {
     }
     return request<TransactionPage>("GET", `/transactions?${query}`);
   },
+
+  // The visitor's own date decides which month is the current one.
+  summary: () => request<Summary>("GET", `/reports/summary?today=${isoDate(new Date())}`),
+  recurring: () => request<Recurring>("GET", `/reports/recurring?today=${isoDate(new Date())}`),
+
+  budgets: () => request<{ budgets: Budget[]; categories: string[] }>("GET", "/budgets"),
+  setBudget: (category: string, limit: string) =>
+    request<void>("PUT", `/budgets/${category}`, { limit }),
+  removeBudget: (category: string) => request<void>("DELETE", `/budgets/${category}`),
 };

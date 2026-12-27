@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { api, type Connection } from "./api";
+import { api, BANK_DATA, type Connection } from "./api";
 import { money } from "./format";
 
 type Props = {
@@ -29,7 +29,7 @@ export function ConnectionPanel({ connection, selectedId, onSelect }: Props) {
     mutationFn: () => api.disconnect(connection.id),
     onSuccess: async () => {
       await reload();
-      await queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      await queryClient.invalidateQueries({ queryKey: [BANK_DATA] });
     },
   });
   const bank = connection.institution_name;

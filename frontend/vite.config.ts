@@ -3,6 +3,8 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
+  // Small fonts built into the CSS are blocked by the site's content security policy.
+  build: { assetsInlineLimit: 0 },
   server: {
     // The browser talks to one origin, so the session cookie works as it does in production.
     proxy: { "/api": "http://localhost:8000" },
