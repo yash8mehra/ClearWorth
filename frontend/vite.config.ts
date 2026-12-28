@@ -4,7 +4,7 @@ import { defineConfig } from "vitest/config";
 import { siteFiles } from "./site-files.ts";
 
 export default defineConfig({
-  plugins: [react(), siteFiles(process.env.SITE_URL)],
+  plugins: [react(), siteFiles(process.env.SITE_URL, process.env.VITE_SIGNUPS_OPEN !== "false")],
   // Small fonts built into the CSS are blocked by the site's content security policy.
   build: { assetsInlineLimit: 0 },
   server: {

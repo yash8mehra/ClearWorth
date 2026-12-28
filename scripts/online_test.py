@@ -1,4 +1,4 @@
-"""Check the public setup, docker-compose.online.yml: https, and limits for each visitor.
+"""Check the public setup, docker-compose.online.yml: https, no sign-up, and fair limits.
 
 Run it against a throwaway copy that was started with DEMOS_PER_HOUR=2. Two containers play two
 visitors with an address of their own: python scripts/online_test.py <project> <site address>
@@ -43,6 +43,11 @@ with Visitor() as ana, Visitor() as ben:
     assert status == 200, f"The website answered {status} over https"
     assert "strict-transport-security: max-age=" in headers, "Browsers aren't told to keep https"
 
+    account = '{"email": "ana@example.com", "password": "correct horse battery"}'
+    as_json = ("-H", "Content-Type: application/json", "-d", account)
+    status, _ = ana.open(*as_json, f"{SITE}/api/auth/signup")
+    assert status == 403, f"Sign-up isn't closed: {status}"
+
     status, headers = ana.open(*DEMO)
     assert status == 201, f"The demo answered {status}"
     assert "; secure" in headers, "The login cookie would also be sent over http"
@@ -59,4 +64,4 @@ with Visitor() as ana, Visitor() as ben:
     status, _ = ben.open(*DEMO)
     assert status == 201, f"One visitor used up another's limit: {status}"
 
-print("https works, and each visitor has limits of their own that made-up addresses don't change.")
+print("https works, sign-up is closed, and made-up addresses don't get around the limits.")

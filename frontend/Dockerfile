@@ -5,7 +5,8 @@ RUN npm ci
 COPY . .
 ARG SITE_URL=http://localhost:8080
 ARG CONTACT_EMAIL=
-RUN SITE_URL=$SITE_URL VITE_CONTACT_EMAIL=$CONTACT_EMAIL npm run build
+ARG SIGNUPS_OPEN=true
+RUN SITE_URL=$SITE_URL VITE_CONTACT_EMAIL=$CONTACT_EMAIL VITE_SIGNUPS_OPEN=$SIGNUPS_OPEN npm run build
 
 FROM nginxinc/nginx-unprivileged:stable-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf

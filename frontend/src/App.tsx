@@ -8,6 +8,7 @@ import { PrivacyPage, TermsPage } from "./LegalPages";
 import { NotFound } from "./NotFound";
 import { PublicPage } from "./PublicPage";
 import { APP_PATHS, HOME, PUBLIC_PAGES } from "./site";
+import { signupsOpen } from "./signups";
 import { Toasts } from "./Toasts";
 
 // Downloaded after logging in, so that the public pages open faster.
@@ -68,10 +69,13 @@ function Account({ me }: { me: UseQueryResult<User | null> }) {
     );
   }
   if (!me.data) {
+    // Without sign-up nobody has an account to log in to, so the demo button is the way in.
+    const open = signupsOpen();
+    const toDemo = <Navigate to={HOME.path} replace />;
     return (
       <Routes>
-        <Route path="/signup" element={<AuthPage key="signup" mode="signup" />} />
-        <Route path="/login" element={<AuthPage key="login" mode="login" />} />
+        <Route path="/signup" element={open ? <AuthPage key="signup" mode="signup" /> : toDemo} />
+        <Route path="/login" element={open ? <AuthPage key="login" mode="login" /> : toDemo} />
         <Route
           path="/"
           element={

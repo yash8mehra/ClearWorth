@@ -1,6 +1,6 @@
 # Put ClearWorth online
 
-These steps put the `demo` branch on a small rented server, at an address like `https://clearworth.me`. Everyone who visits can open a demo account with made-up data. No Plaid keys are used, so nobody can connect a real bank.
+These steps put the `demo` branch on a small rented server, at an address like `https://clearworth.me`. Everyone who visits can open a demo account with made-up data. Nobody can sign up for a real account, and no Plaid keys are used, so nobody can connect a real bank.
 
 You need a server and a web address. The steps use Azure, which has a [student offer](https://azure.microsoft.com/en-us/free/students/) with $100 of credit for 12 months and no credit card. Any server with Ubuntu works the same way from step 3 on.
 
@@ -111,7 +111,7 @@ CONTACT_EMAIL=YOUR_PUBLIC_CONTACT_ADDRESS
 
 - `COMPOSE_FILE` adds https and the other things that a public copy needs.
 - `SITE_URL` starts with `https://` and has no slash at the end.
-- `CONTACT_EMAIL` is shown to everyone on the privacy page, so use an address made for this.
+- `CONTACT_EMAIL` is shown to everyone on the privacy page. It is only written in this file on the server, not in the code on GitHub.
 
 Leave the Plaid lines empty.
 

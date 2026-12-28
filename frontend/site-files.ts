@@ -26,7 +26,7 @@ function head({ path, title, description }: PublicPage, site: string): string {
 }
 
 /** Writes an HTML file per public page, 404.html, sitemap.xml and robots.txt. */
-export function siteFiles(address = "http://localhost:8080"): Plugin {
+export function siteFiles(address = "http://localhost:8080", signupsOpen = true): Plugin {
   const site = address.replace(/\/+$/, "");
   const pages = Object.values(PUBLIC_PAGES);
   return {
@@ -54,7 +54,11 @@ export function siteFiles(address = "http://localhost:8080"): Plugin {
           `<title>${NOT_FOUND_TITLE}</title>\n    <meta name="robots" content="noindex" />`,
         ),
       );
-      const urls = [HOME, ...pages].map(({ path }) => `  <url><loc>${site}${path}</loc></url>`);
+      // Without sign-up these two only lead to the home page, so search engines can skip them.
+      const listed = pages.filter(
+        (page) => signupsOpen || (page !== PUBLIC_PAGES.login && page !== PUBLIC_PAGES.signup),
+      );
+      const urls = [HOME, ...listed].map(({ path }) => `  <url><loc>${site}${path}</loc></url>`);
       emit(
         "sitemap.xml",
         `<?xml version="1.0" encoding="UTF-8"?>

@@ -98,6 +98,8 @@ def client_ip(request: Request) -> str:
 
 @router.post("/signup", status_code=201)
 def signup(body: SignupIn, request: Request, response: Response) -> UserOut:
+    if not get_settings().signups_open:
+        raise HTTPException(403, "Sign-up is closed here. Try a demo account instead.")
     limit = get_settings().signups_per_hour
     limit_attempts("signup-ip", client_ip(request), limit=limit, window_seconds=3600)
     user = User(email=body.email, password_hash=hash_password(body.password))

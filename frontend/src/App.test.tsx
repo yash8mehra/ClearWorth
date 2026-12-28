@@ -831,6 +831,21 @@ it("shows a contact address on the privacy page only when there is one", async (
   vi.unstubAllEnvs();
 });
 
+it("offers only the demo where sign-up is closed", async () => {
+  vi.stubEnv("VITE_SIGNUPS_OPEN", "false");
+  // The log in page would be of no use, so its address leads to the demo button too.
+  for (const path of ["/", "/login", "/signup", "/spending"]) {
+    fakeApi();
+    open(path);
+    expect(await screen.findByRole("button", { name: "Try a demo account" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: /^See how deep/ })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Log in" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Sign up" })).not.toBeInTheDocument();
+    cleanup();
+  }
+  vi.unstubAllEnvs();
+});
+
 it("opens the legal pages from the footer, and the logo leads home", async () => {
   fakeApi();
   const user = open("/login");

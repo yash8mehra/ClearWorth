@@ -128,7 +128,7 @@ docker compose exec api python -m app.visits
 
 [ONLINE.md](ONLINE.md) has every step for a small server: creating it, starting ClearWorth, updating it and backing it up.
 
-`docker-compose.online.yml` adds what a public copy needs. [Caddy](https://caddyserver.com) stands in front of the website, gets the https certificate and tells nginx who each visitor is, so that everyone has limits of their own. It says so on a port that isn't published, and addresses that visitors make up are ignored. This setup also only sends the login cookie over https, keeps the logs small, and leaves out any Plaid keys.
+`docker-compose.online.yml` adds what a public copy needs. [Caddy](https://caddyserver.com) stands in front of the website, gets the https certificate and tells nginx who each visitor is, so that everyone has limits of their own. It says so on a port that isn't published, and addresses that visitors make up are ignored. This setup also closes sign-up, so that visitors only get the demo, sends the login cookie over https only, keeps the logs small, and leaves out any Plaid keys.
 
 ## Test it
 
@@ -159,4 +159,4 @@ npm run e2e
 
 `docker compose -p clearworth-e2e down --volumes` removes that copy again. Your own copy and its data are not touched.
 
-`scripts/online_test.py` checks the public setup: https, and that made-up addresses don't get around the limits. The end of `ci.yml` shows how to run it.
+`scripts/online_test.py` checks the public setup: https, closed sign-up, and that made-up addresses don't get around the limits. The end of `ci.yml` shows how to run it.

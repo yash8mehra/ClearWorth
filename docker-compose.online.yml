@@ -10,6 +10,8 @@ x-backend: &backend
   <<: *logging
   environment:
     COOKIE_SECURE: "true"
+    # Visitors only get the demo button. Opening sign-up takes the same line under web below.
+    SIGNUPS_OPEN: "false"
     # Empty on purpose: visitors only get the demo bank.
     PLAID_CLIENT_ID: ""
     PLAID_SECRET: ""
@@ -40,6 +42,7 @@ services:
     build:
       args:
         CONTACT_EMAIL: ${CONTACT_EMAIL:?Set CONTACT_EMAIL in .env, for the privacy page}
+        SIGNUPS_OPEN: "false"
     networks: [outside]
 
   api: *backend

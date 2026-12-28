@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 
+from app.config import get_settings
 from app.db import system_session
 from app.main import app
 from app.models import AuthSession, User
@@ -82,3 +83,12 @@ def test_every_data_route_needs_a_session():
     assert client.post(f"/api/connections/{some_id}/sync").status_code == 401
     assert client.delete(f"/api/connections/{some_id}").status_code == 401
     assert client.get("/api/transactions").status_code == 401
+
+
+def test_sign_up_can_be_closed_while_demos_stay_open(monkeypatch):
+    monkeypatch.setattr(get_settings(), "signups_open", False, raising=False)
+    client = TestClient(app)
+    body = {"email": "ana@example.com", "password": "correct horse battery"}
+    response = client.post("/api/auth/signup", json=body)
+    assert (response.status_code, response.cookies.get("clearworth_session")) == (403, None)
+    assert client.post("/api/auth/demo").status_code == 201

@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     # Interactive API documentation. Off by default, because it runs scripts from a CDN.
     api_docs: bool = False
 
+    # Whether people can make an account. Demo accounts don't depend on this.
+    signups_open: bool = True
     # For each visitor's address.
     signups_per_hour: int = 20
     demos_per_hour: int = 10
