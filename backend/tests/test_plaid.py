@@ -35,6 +35,7 @@ SYNC_REPLY = {
                 "detailed": "GENERAL_MERCHANDISE_SUPERSTORES",
             },
             "pending": False,
+            "pending_transaction_id": "p1",
         }
     ],
     "modified": [],
@@ -69,6 +70,7 @@ def test_reads_a_sync_page():
     assert page.upserts[0].amount == Decimal("72.10")
     assert page.upserts[0].merchant_name == "Walmart"
     assert page.upserts[0].category == "GENERAL_MERCHANDISE"
+    assert page.upserts[0].pending_id == "p1"
     assert page.removed_ids == ["t0"]
 
 

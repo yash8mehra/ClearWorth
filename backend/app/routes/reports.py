@@ -61,6 +61,7 @@ class SummaryOut(BaseModel):
     currency: str | None
     # Transactions left out because they are in another currency.
     other_currency_count: int
+    # The first saved transaction, which can be older than the months shown.
     history_start: dt.date | None
     # Oldest first, with no gaps.
     months: list[MonthOut]
@@ -91,14 +92,17 @@ def _month_before(month: dt.date, count: int) -> dt.date:
     return dt.date(years, index + 1, 1)
 
 
-def _main_currency(counts: Counter[str | None]) -> str | None:
+def main_currency(counts: Counter[str | None]) -> str | None:
     """Amounts in different currencies can't be added, so reports use the most common one."""
     return max(counts, key=lambda currency: (counts[currency], currency or ""), default=None)
 
 
 @router.get("/summary")
 def summary(user: CurrentUser, today: Today) -> SummaryOut:
-    start = _month_before(today.replace(day=1), MONTHS_SHOWN - 1)
+    this_month = today.replace(day=1)
+    start = _month_before(this_month, MONTHS_SHOWN - 1)
+    # Transactions can be dated a day ahead of the visitor, which could start a new month.
+    end = _month_before(this_month, -1)
     # Grouped under these names, so that Postgres sees each expression only once.
     rows_by_kind = (
         select(
@@ -107,9 +111,8 @@ def summary(user: CurrentUser, today: Today) -> SummaryOut:
             kind().label("kind"),
             category_name().label("category"),
             Transaction.amount,
-            Transaction.date,
         )
-        .where(Transaction.user_id == user.id, Transaction.date >= start)
+        .where(Transaction.user_id == user.id, Transaction.date >= start, Transaction.date < end)
         .subquery()
     )
     columns = rows_by_kind.c
@@ -121,15 +124,20 @@ def summary(user: CurrentUser, today: Today) -> SummaryOut:
         func.sum(columns.amount).label("total"),
         func.sum(columns.amount).filter(columns.amount < 0).label("money_in"),
         func.count().label("count"),
-        func.min(columns.date).label("first_date"),
     ).group_by(columns.currency, columns.month, columns.kind, columns.category)
     with user_session(user.id) as db:
         rows = db.execute(query).all()
+        counts: Counter[str | None] = Counter()
+        for row in rows:
+            counts[row.currency] += row.count
+        currency = main_currency(counts)
+        history_start = db.scalar(
+            select(func.min(Transaction.date)).where(
+                Transaction.user_id == user.id,
+                Transaction.currency.is_not_distinct_from(currency),
+            )
+        )
 
-    counts: Counter[str | None] = Counter()
-    for row in rows:
-        counts[row.currency] += row.count
-    currency = _main_currency(counts)
     rows = [row for row in rows if row.currency == currency]
     if not rows:
         return SummaryOut(currency=None, other_currency_count=0, history_start=None, months=[])
@@ -149,10 +157,9 @@ def summary(user: CurrentUser, today: Today) -> SummaryOut:
             left_in[month] -= money_in
             left_out[month] += row.total - money_in
 
-    found = {row.month.date() for row in rows}
-    month, last = min(found), max(*found, today.replace(day=1))
+    month = min(row.month.date() for row in rows)
     months = []
-    while month <= last:
+    while month <= this_month:
         categories = sorted(spending[month], key=lambda item: (-item.amount, item.category))
         months.append(
             MonthOut(
@@ -168,7 +175,7 @@ def summary(user: CurrentUser, today: Today) -> SummaryOut:
     return SummaryOut(
         currency=currency,
         other_currency_count=counts.total() - counts[currency],
-        history_start=min(row.first_date for row in rows),
+        history_start=history_start,
         months=months,
     )
 
@@ -189,7 +196,7 @@ def recurring(user: CurrentUser, today: Today) -> RecurringOut:
     )
     with user_session(user.id) as db:
         rows = db.execute(query).all()
-    currency = _main_currency(Counter(row.currency for row in rows))
+    currency = main_currency(Counter(row.currency for row in rows))
     items = find_recurring(
         (
             Charge(row.date, row.name, row.category, row.amount)

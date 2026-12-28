@@ -12,8 +12,15 @@ export function TransactionsPage({ provider, connections }: Connections) {
   const selected = accounts.find((account) => account.id === accountId) ?? null;
 
   return (
-    <main className="home">
-      <aside className="accounts" aria-label="Accounts">
+    <main>
+      <title>Transactions | ClearWorth</title>
+      <div className="band">
+        <div className="band-inner">
+          <h1>Transactions</h1>
+        </div>
+      </div>
+      <div className="page home">
+      <aside className="card accounts" aria-label="Accounts">
         <button
           className="account account-all"
           aria-pressed={selected === null}
@@ -36,6 +43,7 @@ export function TransactionsPage({ provider, connections }: Connections) {
         account={selected}
         syncing={connections.some((connection) => connection.status === "syncing")}
       />
+      </div>
     </main>
   );
 }

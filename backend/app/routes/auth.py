@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.config import get_settings
 from app.db import system_session
-from app.models import AuthSession, User
+from app.models import DEMO_DOMAIN, AuthSession, User
 from app.security import (
     hash_password,
     hash_session_token,
@@ -36,12 +36,19 @@ class LoginIn(BaseModel):
 
 class UserOut(BaseModel):
     email: str
+    demo: bool
+
+    @classmethod
+    def of(cls, user: User) -> "UserOut":
+        return cls(email=user.email, demo=user.email.endswith(DEMO_DOMAIN))
 
 
-def current_user(clearworth_session: Annotated[str | None, Cookie()] = None) -> User:
+def signed_in_user(
+    clearworth_session: Annotated[str | None, Cookie()] = None,
+) -> User | None:
     if clearworth_session:
         with system_session() as db:
-            user = db.scalar(
+            return db.scalar(
                 select(User)
                 .join(AuthSession, AuthSession.user_id == User.id)
                 .where(
@@ -49,15 +56,22 @@ def current_user(clearworth_session: Annotated[str | None, Cookie()] = None) -> 
                     AuthSession.expires_at > dt.datetime.now(dt.UTC),
                 )
             )
-        if user:
-            return user
-    raise HTTPException(401, "Log in to continue.")
+    return None
+
+
+SignedInUser = Annotated[User | None, Depends(signed_in_user)]
+
+
+def current_user(user: SignedInUser) -> User:
+    if user is None:
+        raise HTTPException(401, "Log in to continue.")
+    return user
 
 
 CurrentUser = Annotated[User, Depends(current_user)]
 
 
-def _start_session(user: User, response: Response) -> None:
+def start_session(user: User, response: Response) -> None:
     token, token_hash, expires_at = new_session_token()
     with system_session() as db:
         db.execute(
@@ -78,33 +92,33 @@ def _start_session(user: User, response: Response) -> None:
     )
 
 
-def _client_ip(request: Request) -> str:
+def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
 @router.post("/signup", status_code=201)
 def signup(body: SignupIn, request: Request, response: Response) -> UserOut:
-    limit_attempts("signup-ip", _client_ip(request), limit=20, window_seconds=3600)
+    limit_attempts("signup-ip", client_ip(request), limit=20, window_seconds=3600)
     user = User(email=body.email, password_hash=hash_password(body.password))
     try:
         with system_session() as db:
             db.add(user)
     except IntegrityError:
         raise HTTPException(409, "An account with this email already exists. Log in.") from None
-    _start_session(user, response)
-    return UserOut(email=user.email)
+    start_session(user, response)
+    return UserOut.of(user)
 
 
 @router.post("/login")
 def login(body: LoginIn, request: Request, response: Response) -> UserOut:
-    limit_attempts("login-ip", _client_ip(request), limit=50, window_seconds=900)
+    limit_attempts("login-ip", client_ip(request), limit=50, window_seconds=900)
     limit_attempts("login-email", body.email, limit=10, window_seconds=900)
     with system_session() as db:
         user = db.scalar(select(User).where(User.email == body.email))
     if not verify_password(user.password_hash if user else None, body.password):
         raise HTTPException(401, "That email and password don't match.")
-    _start_session(user, response)
-    return UserOut(email=user.email)
+    start_session(user, response)
+    return UserOut.of(user)
 
 
 @router.post("/logout", status_code=204)
@@ -120,5 +134,6 @@ def logout(response: Response, clearworth_session: Annotated[str | None, Cookie(
 
 
 @router.get("/me")
-def me(user: CurrentUser) -> UserOut:
-    return UserOut(email=user.email)
+def me(user: SignedInUser) -> UserOut | None:
+    """Null when nobody is logged in, which is not an error on the log in page."""
+    return UserOut.of(user) if user else None

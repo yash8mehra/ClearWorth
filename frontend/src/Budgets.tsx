@@ -17,7 +17,7 @@ export function Budgets({ month, currency }: Props) {
     Number(month.categories.find((item) => item.category === name)?.amount ?? 0);
 
   return (
-    <section aria-labelledby="budgets-heading">
+    <section className="card" aria-labelledby="budgets-heading">
       <h2 id="budgets-heading">Budgets</h2>
       {budgets.isPending && <p className="hint">Loading your budgets…</p>}
       {budgets.error && (

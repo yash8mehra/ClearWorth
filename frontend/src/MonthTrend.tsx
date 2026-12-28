@@ -12,10 +12,14 @@ export function MonthTrend({ summary, selected, onSelect }: Props) {
   );
   // Every bar shares one scale, so months can be compared by eye.
   const width = (amount: number) => `${largest ? (Math.max(0, amount) / largest) * 100 : 0}%`;
-  const startsLate = history_start && !history_start.endsWith("-01");
+  // Older transactions can exist, and then the first month shown is complete.
+  const startsLate =
+    history_start &&
+    history_start.slice(0, 7) === months[0]?.month.slice(0, 7) &&
+    !history_start.endsWith("-01");
 
   return (
-    <section className="trend" aria-labelledby="trend-heading">
+    <section className="card trend" aria-labelledby="trend-heading">
       <h2 id="trend-heading">Month by month</h2>
       <div className="trend-lines">
         <p className="trend-key hint" aria-hidden="true">

@@ -9,7 +9,7 @@ from tests.conftest import PASSWORD
 
 def test_signup_starts_a_session(signed_up):
     client = signed_up("Ana@Example.com")
-    assert client.get("/api/auth/me").json() == {"email": "ana@example.com"}
+    assert client.get("/api/auth/me").json() == {"email": "ana@example.com", "demo": False}
 
 
 def test_password_and_session_token_are_stored_hashed(signed_up):
@@ -47,7 +47,7 @@ def test_login_and_logout(signed_up):
     assert client.post("/api/auth/logout").status_code == 204
     # The old cookie must be dead on the server too, not just cleared in the browser.
     client.cookies.set("clearworth_session", old_cookie)
-    assert client.get("/api/auth/me").status_code == 401
+    assert client.get("/api/auth/me").json() is None
 
 
 def test_wrong_password_and_unknown_email_look_the_same(signed_up):
@@ -63,7 +63,7 @@ def test_expired_session_is_rejected(signed_up):
     client = signed_up("ana@example.com")
     with system_session() as db:
         db.execute(text("UPDATE auth_sessions SET expires_at = now() - interval '1 second'"))
-    assert client.get("/api/auth/me").status_code == 401
+    assert client.get("/api/auth/me").json() is None
 
 
 def test_repeated_logins_are_limited(signed_up):

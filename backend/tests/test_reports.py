@@ -2,11 +2,11 @@ import datetime as dt
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.categories import NOT_COUNTED
 from app.db import system_session
-from app.models import Transaction
+from app.models import Account, Transaction
 
 EMAIL = "ana@example.com"
 
@@ -86,6 +86,37 @@ def test_transfers_and_card_payments_are_kept_out(ana, today, add_transactions):
     assert (march["not_counted_in"], march["not_counted_out"]) == ("300.00", "380.00")
 
 
+def test_a_loan_accounts_side_of_a_payment_does_not_cancel_it(ana, today, add_transactions):
+    add_transactions(EMAIL, ("2026-03-02", "Payment received", "-210.00", "LOAN_PAYMENTS"))
+    with system_session() as db:
+        db.execute(update(Account).values(type="loan"))
+    add_transactions(EMAIL, ("2026-03-02", "Car loan", "210.00", "LOAN_PAYMENTS"))
+    march = month(ana.get("/api/reports/summary").json(), "2026-03-01")
+    assert (march["spending"], march["not_counted_in"]) == ("210.00", "210.00")
+
+
+def test_cash_and_check_deposits_count_as_income(ana, today, add_transactions):
+    add_transactions(
+        EMAIL,
+        (
+            "2026-03-02",
+            "Check deposit",
+            "-2000.00",
+            "TRANSFER_IN",
+            {"category_detail": "TRANSFER_IN_DEPOSIT"},
+        ),
+        (
+            "2026-03-03",
+            "From savings",
+            "-50.00",
+            "TRANSFER_IN",
+            {"category_detail": "TRANSFER_IN_ACCOUNT_TRANSFER"},
+        ),
+    )
+    march = month(ana.get("/api/reports/summary").json(), "2026-03-01")
+    assert (march["income"], march["not_counted_in"]) == ("2000.00", "50.00")
+
+
 def test_uncategorized_money_counts_by_direction(ana, today, add_transactions):
     add_transactions(
         EMAIL, ("2026-03-01", "Unknown", "15.00", None), ("2026-03-02", "Gift", "-25.00", None)
@@ -118,6 +149,8 @@ def test_covers_the_last_twelve_months(ana, today, add_transactions):
     assert len(body["months"]) == 12
     assert body["months"][0]["month"] == "2025-04-01"
     assert sum(Decimal(item["spending"]) for item in body["months"]) == 2
+    # The history started before the first month shown, so that month is complete.
+    assert body["history_start"] == "2025-03-31"
 
 
 def test_current_month_follows_the_visitors_calendar(ana, today, add_transactions):
@@ -132,12 +165,30 @@ def test_current_month_follows_the_visitors_calendar(ana, today, add_transaction
     assert last_month("2031-01-01") == "2026-03-01"
 
 
+def test_ends_at_the_visitors_month_when_the_bank_is_a_day_ahead(ana, today, add_transactions):
+    add_transactions(
+        EMAIL,
+        ("2026-03-20", "Market", "5.00", "FOOD_AND_DRINK"),
+        ("2026-04-01", "Rent", "900.00", "RENT_AND_UTILITIES"),
+    )
+    body = ana.get("/api/reports/summary").json()
+    assert [item["month"] for item in body["months"]] == ["2026-03-01"]
+
+
 def test_totals_match_the_imported_demo_transactions(ana, connect_bank):
     connect_bank(ana)
     body = ana.get("/api/reports/summary").json()
     with system_session() as db:
         saved = db.scalars(select(Transaction)).all()
-    assert not {item.category for item in saved} & NOT_COUNTED
+    # The savings transfers and card payments. Each pair moves money without spending it.
+    moved = [
+        row
+        for row in saved
+        if row.category in NOT_COUNTED or row.category_detail == "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"
+    ]
+    assert moved and sum(row.amount for row in moved) == 0
+    shown = {item["month"][:7] for item in body["months"]}
+    saved = [row for row in saved if row not in moved and row.date.isoformat()[:7] in shown]
     for item in body["months"]:
         rows = [row for row in saved if row.date.isoformat()[:7] == item["month"][:7]]
         assert Decimal(item["income"]) == -sum(r.amount for r in rows if r.category == "INCOME")
@@ -190,13 +241,23 @@ def test_recurring_leaves_out_income_and_transfers(ana, today, add_transactions)
     assert body["monthly_total"] == "15.99"
 
 
-def test_finds_exactly_the_demo_banks_monthly_bills(ana, connect_bank):
+def test_finds_exactly_the_demo_banks_monthly_bills(ana, today, connect_bank, monkeypatch):
+    # The demo bank invents purchases from the connection's id and the date. Fix both, or a
+    # few lucky purchases could look like a monthly bill on some runs.
+    monkeypatch.setattr("app.bank.demo_today", lambda: today)
+    monkeypatch.setattr(
+        "app.bank.DemoProvider.exchange_public_token", lambda *_: ("access-demo", "demo")
+    )
     connect_bank(ana)
     body = ana.get("/api/reports/recurring").json()
     assert {item["name"] for item in body["items"]} == {
         "Maple Street Apartments",
+        "Cedar Valley Electric",
         "Streamly",
+        "Boxwood Cloud Storage",
         "Brightline Internet",
         "Peak Fitness",
     }
-    assert body["monthly_total"] == "1358.99"
+    steady = [Decimal(item["amount"]) for item in body["items"] if not item["varies"]]
+    # Rent, internet, and three subscriptions at their March 2026 prices.
+    assert sum(steady) == Decimal("1250.00") + 59 + Decimal("13.99") + Decimal("4.99") + 34

@@ -14,6 +14,9 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+# Demo accounts end with this. Nobody can sign up with such an address.
+DEMO_DOMAIN = "@demo.invalid"
+
 
 class Base(DeclarativeBase):
     type_annotation_map = {
@@ -109,7 +112,21 @@ class Transaction(Base):
     currency: Mapped[str | None]
     category: Mapped[str | None]
     category_detail: Mapped[str | None]
+    # The user's correction. It wins over the bank's category, and syncs never touch it.
+    own_category: Mapped[str | None]
     pending: Mapped[bool]
+
+
+class CategoryRule(Base):
+    """A corrected category for every transaction from one merchant, past and future."""
+
+    __tablename__ = "category_rules"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    merchant: Mapped[str] = mapped_column(primary_key=True)
+    category: Mapped[str]
 
 
 class Budget(Base):

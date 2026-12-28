@@ -4,7 +4,17 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { expect, it, vi } from "vitest";
 
-import type { Budget, Connection, Recurring, Summary, Transaction } from "./api";
+import type {
+  Balances,
+  Budget,
+  Connection,
+  Forecast,
+  Recurring,
+  Summary,
+  Tip,
+  Transaction,
+  Upcoming,
+} from "./api";
 import { App } from "./App";
 
 const checking = {
@@ -25,6 +35,7 @@ const pay: Transaction = {
   amount: "-1840.00",
   currency: "USD",
   category: "INCOME",
+  bank_category: "INCOME",
   pending: false,
 };
 
@@ -66,14 +77,88 @@ const recurring: Recurring = {
   ],
 };
 
+const balances: Balances = {
+  currency: "USD",
+  points: Array.from({ length: 40 }, (_, n) => ({
+    date: new Date(Date.UTC(2025, 11, 1 + n)).toISOString().slice(0, 10),
+    cash: String(1000 + n * 10),
+    owed: "100.00",
+    income: n === 39 ? "40.00" : "0.00",
+    spending: n === 39 ? "30.00" : "0.00",
+  })),
+  left_out: [{ name: "Old Savings", mask: "1111", balance: "5.00", reason: "history" }],
+  starts_with: null,
+};
+const range = (amount: number) => ({
+  amount: `${amount}.00`,
+  low: `${amount - 100}.00`,
+  high: `${amount + 100}.00`,
+});
+const forecast: Forecast = {
+  currency: "USD",
+  full_months: 8,
+  months_needed: 7,
+  history_start: "2025-05-01",
+  starts_with: null,
+  spent_so_far: "600.00",
+  month_end: range(1500),
+  past_month_ends: [{ month: "2025-12-01", predicted: "1050.00", actual: "1100.00" }],
+  months: ["2026-02-01", "2026-03-01", "2026-04-01"].map((name) => ({
+    month: name,
+    range: range(1400),
+    bills: "900.00",
+    tested: 2,
+  })),
+  past_months: [
+    { month: "2025-11-01", predicted: "1000.00", actual: "1200.00" },
+    { month: "2025-12-01", predicted: "1200.00", actual: "1100.00" },
+  ],
+  balance: [{ date: "2026-01-10", range: range(1300) }],
+  balance_typical_error: "80.00",
+};
+const upcoming: Upcoming = {
+  currency: "USD",
+  days: 30,
+  bills: [
+    {
+      date: "2999-02-01",
+      name: "Maple Street Apartments",
+      category: "RENT_AND_UTILITIES",
+      amount: "1250.00",
+      varies: false,
+      from_checking: true,
+    },
+  ],
+  payday: { date: "2999-02-15", name: "Lakeside Studio Payroll", amount: "1840.00" },
+  checking: "3184.27",
+  bills_before_payday: "1250.00",
+  card_payments: [{ date: "2999-02-03", name: "Rewards Card", amount: "400.00" }],
+  owed_on_cards: "470.00",
+  left_until_payday: "1534.27",
+};
+const tips: Tip[] = [
+  {
+    kind: "price_rise",
+    category: "ENTERTAINMENT",
+    name: "Streamly",
+    date: "2026-01-05",
+    amount: "17.99",
+    compared_with: "15.99",
+    difference: "24.00",
+    based_on: 9,
+  },
+];
+
 /** A small stand-in for the API that remembers the login and the connected bank. */
 function fakeApi({
   loggedIn = false,
   connected = false,
   provider = "demo",
   status = "ok" as Connection["status"],
+  historyStart = "2025-12-09",
+  prediction = forecast,
 } = {}) {
-  let user = loggedIn ? { email: "ana@example.com" } : null;
+  let user = loggedIn ? { email: "ana@example.com", demo: false } : null;
   const bank: Connection = {
     id: "bank",
     institution_name: "Demo Bank",
@@ -84,6 +169,7 @@ function fakeApi({
   const connections = connected ? [bank] : [];
   let budgets: Budget[] = [{ category: "FOOD_AND_DRINK", limit: "400.00" }];
   const calls: string[] = [];
+  const bodies: unknown[] = [];
   const reply = (code: number, body?: unknown) =>
     new Response(body === undefined ? null : JSON.stringify(body), { status: code });
 
@@ -92,11 +178,15 @@ function fakeApi({
     calls.push(`${init.method} ${url}`);
     switch (`${init.method} ${path}`) {
       case "GET /api/auth/me":
-        return user ? reply(200, user) : reply(401, { detail: "Log in to continue." });
+        return reply(200, user);
+      case "POST /api/auth/demo":
+        user = { email: "1f@demo.invalid", demo: true };
+        connections.push(bank);
+        return reply(201, user);
       case "POST /api/auth/login":
         return reply(401, { detail: "That email and password don't match." });
       case "POST /api/auth/signup":
-        user = { email: JSON.parse(String(init.body)).email };
+        user = { email: JSON.parse(String(init.body)).email, demo: false };
         return reply(201, user);
       case "GET /api/connections":
         return reply(200, { provider, connections });
@@ -108,9 +198,22 @@ function fakeApi({
       case "GET /api/transactions":
         return reply(200, { transactions: [pay], next_date: null, next_id: null });
       case "GET /api/reports/summary":
-        return reply(200, summary);
+        return reply(200, { ...summary, history_start: historyStart });
       case "GET /api/reports/recurring":
         return reply(200, recurring);
+      case "GET /api/reports/balances":
+        return reply(200, balances);
+      case "GET /api/reports/forecast":
+        return reply(200, prediction);
+      case "GET /api/reports/upcoming":
+        return reply(200, upcoming);
+      case "GET /api/reports/tips":
+        return reply(200, { currency: "USD", tips });
+      case "GET /api/transactions/categories":
+        return reply(200, { categories: ["FOOD_AND_DRINK", "INCOME", "TRANSFER"] });
+      case "PUT /api/transactions/t1/category":
+        bodies.push(JSON.parse(String(init.body)));
+        return reply(200, { changed: 1 });
       case "GET /api/budgets":
         return reply(200, { budgets, categories: ["FOOD_AND_DRINK", "TRAVEL"] });
       case "PUT /api/budgets/TRAVEL":
@@ -123,7 +226,7 @@ function fakeApi({
         throw new Error(`Unexpected request: ${init.method} ${url}`);
     }
   });
-  return calls;
+  return Object.assign(calls, { bodies });
 }
 
 function open(path: string) {
@@ -195,7 +298,7 @@ const region = async (name: string) => within(await screen.findByRole("region", 
 
 it("shows the latest month, and any earlier month you pick", async () => {
   fakeApi({ loggedIn: true, connected: true });
-  const user = open("/");
+  const user = open("/spending");
   const totals = await region("January 2026");
   expect(totals.getByText("$1,840.00")).toBeVisible();
   expect(totals.getByText("$1,320.50")).toBeVisible();
@@ -212,9 +315,21 @@ it("shows the latest month, and any earlier month you pick", async () => {
   expect(screen.getByRole("button", { name: "Next month" })).toBeDisabled();
 });
 
+it("says the first month is partial only when the history starts in it", async () => {
+  fakeApi({ loggedIn: true, connected: true });
+  open("/spending");
+  expect(await screen.findByText(/first month is partial/)).toBeVisible();
+
+  cleanup();
+  fakeApi({ loggedIn: true, connected: true, historyStart: "2024-06-03" });
+  open("/spending");
+  await region("Month by month");
+  expect(screen.queryByText(/first month is partial/)).toBeNull();
+});
+
 it("adds and removes budgets, and says when one is over", async () => {
   fakeApi({ loggedIn: true, connected: true });
-  const user = open("/");
+  const user = open("/spending");
   const budgets = await region("Budgets");
   expect(await budgets.findByText("$20.50 over")).toBeVisible();
 
@@ -229,9 +344,101 @@ it("adds and removes budgets, and says when one is over", async () => {
 
 it("lists recurring bills with price changes and the next date", async () => {
   fakeApi({ loggedIn: true, connected: true });
-  open("/");
+  open("/spending");
   const bills = await region("Recurring bills");
   expect(await bills.findByText("Streamly")).toBeVisible();
   expect(bills.getByText("Was $15.99")).toBeVisible();
   expect(bills.getByText(/Next Feb 5$/)).toBeVisible();
+});
+
+it("opens a demo account with one click", async () => {
+  fakeApi({});
+  const user = open("/login");
+  await user.click(await screen.findByRole("button", { name: "Try a demo account" }));
+  expect(await screen.findByText("Demo account")).toBeVisible();
+  expect(await region("Balance")).toBeTruthy();
+});
+
+it("shows today's balance, and any other day with the arrow keys", async () => {
+  fakeApi({ loggedIn: true, connected: true });
+  const user = open("/");
+  const graph = await region("Balance");
+  // 1,390 in the bank, minus 100 owed on cards.
+  expect(await graph.findByText("$1,290.00", { selector: "p" })).toBeVisible();
+  expect(graph.getByText(/Not in this graph: Old Savings/)).toBeVisible();
+
+  graph.getByRole("slider").focus();
+  await user.keyboard("{ArrowLeft}");
+  expect(graph.getByText("Jan 8")).toBeVisible();
+  expect(graph.getByText("$1,280.00")).toBeVisible();
+  await user.keyboard("{End}");
+  expect(graph.getByText("About $1,300")).toBeVisible();
+  expect(graph.getByText("$1,200 to $1,400")).toBeVisible();
+
+  await user.click(graph.getByRole("button", { name: "In and out" }));
+  expect((await region("Income and spending")).getByText("$40.00 in")).toBeVisible();
+});
+
+it("shows what is left until payday and tips with their numbers", async () => {
+  fakeApi({ loggedIn: true, connected: true });
+  open("/");
+  expect(await (await region("Until payday")).findByText("$1,534.27")).toBeVisible();
+  const until = await region("Until payday");
+  expect(until.getByText("Rewards Card payment")).toBeVisible();
+  expect(until.getByText("About $400.00")).toBeVisible();
+  expect(until.getByText(/^Counts the \$400\.00 owed on Rewards Card as paid in full/)).toBeVisible();
+  expect(until.getByText(/^Another \$70\.00 owed on cards isn't counted/)).toBeVisible();
+  const look = await region("Worth a look");
+  expect(await look.findByRole("link", { name: "Streamly went up" })).toBeVisible();
+  expect(look.getByText("$15.99")).toBeVisible();
+  expect(look.getByText(/\$24\.00 more a year/)).toBeVisible();
+});
+
+it("shows predictions as ranges, with how far off past ones were", async () => {
+  fakeApi({ loggedIn: true, connected: true });
+  open("/forecast");
+  expect(await screen.findByText("$1,300 to $1,500", { selector: ".big-figure" })).toBeVisible();
+  // Off by 200 and 100, so 150 on average, out of 1,150 spent.
+  expect((await region("How close it has been")).getByText("$150 (13%)")).toBeVisible();
+  // Two tests are too few to speak of 8 in 10.
+  expect(screen.getByText(/as wide as the largest miss in 2 past predictions/)).toBeVisible();
+  expect(
+    screen.getByRole("img", {
+      name: "January 2026: $600 so far, likely to end at about $1,500, between $1,400 and $1,600",
+    }),
+  ).toBeInTheDocument();
+});
+
+it("says what is missing instead of predicting from too little history", async () => {
+  const short = { ...forecast, full_months: 5, month_end: null, months: [], balance: [] };
+  fakeApi({ loggedIn: true, connected: true, prediction: short });
+  open("/forecast");
+  expect(await screen.findByText(/^2 more full months are needed/)).toBeVisible();
+  expect(screen.queryByText(/most likely about/)).toBeNull();
+});
+
+it("opens a category's transactions for the month on screen", async () => {
+  const calls = fakeApi({ loggedIn: true, connected: true });
+  const user = open("/spending");
+  const categories = await region("Spending by category");
+  await user.click(categories.getByRole("link", { name: /Food and drink/ }));
+  await vi.waitFor(() =>
+    expect(calls).toContain(
+      "GET /api/transactions?category=FOOD_AND_DRINK&first_date=2026-01-01&last_date=2026-01-31",
+    ),
+  );
+  await user.click(screen.getByRole("button", { name: /January 2026/ }));
+  await vi.waitFor(() => expect(calls).toContain("GET /api/transactions?category=FOOD_AND_DRINK"));
+});
+
+it("changes the category of everything from one merchant", async () => {
+  const calls = fakeApi({ loggedIn: true, connected: true });
+  const user = open("/transactions");
+  await user.click(await screen.findByRole("button", { name: /change the category of Lakeside/ }));
+  await user.selectOptions(await screen.findByLabelText(/^Category for/), "TRANSFER");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await vi.waitFor(() =>
+    expect(calls.bodies).toEqual([{ category: "TRANSFER", whole_merchant: true }]),
+  );
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull());
 });

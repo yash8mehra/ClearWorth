@@ -19,6 +19,14 @@ def every(name: str, amount: str, start: str, days: int, count: int) -> list[Cha
     return charges(name, *[(date, amount) for date in dates])
 
 
+def monthly(name: str, *amounts: str) -> list[Charge]:
+    """Charges on the 5th of each month, the last one in March 2026."""
+    march = 2026 * 12 + 2
+    months = range(march - len(amounts) + 1, march + 1)
+    dates = [dt.date(n // 12, n % 12 + 1, 5).isoformat() for n in months]
+    return charges(name, *zip(dates, amounts, strict=True))
+
+
 def test_finds_each_kind_of_schedule():
     found = find_recurring(
         every("Weekly box", "12.00", "2026-02-20", 7, 4)
@@ -57,6 +65,50 @@ def test_reports_a_price_change():
     )
     assert (item.amount, item.previous_amount) == (Decimal("17.99"), Decimal("15.99"))
     assert not item.varies
+
+
+def test_stops_mentioning_a_price_change_once_the_new_price_is_steady():
+    [item] = find_recurring(monthly("Streamly", "15.99", "15.99", "17.99", "17.99"), TODAY)
+    assert (item.amount, item.previous_amount) == (Decimal("17.99"), None)
+    assert not item.varies
+
+
+def test_follows_a_steady_bill_through_a_large_price_rise():
+    [item] = find_recurring(monthly("App", "10", "10", "10", "15"), TODAY)
+    assert (item.amount, item.previous_amount) == (Decimal("15"), Decimal("10"))
+    assert item.next_date == dt.date(2026, 4, 5)
+    [item] = find_recurring(monthly("App", "10", "10", "10", "15", "15"), TODAY)
+    assert (item.amount, item.previous_amount) == (Decimal("15"), None)
+
+
+def test_finds_a_bill_that_swings_with_the_seasons():
+    [item] = find_recurring(monthly("Power", "60", "95", "120", "115", "80"), TODAY)
+    assert item.varies
+    assert item.amount == Decimal("94")
+
+
+def test_finds_a_subscription_that_was_paused_and_restarted():
+    before = charges("App", ("2025-06-05", "9"), ("2025-07-05", "9"))
+    [item] = find_recurring(before + monthly("App", "9", "9", "9", "9"), TODAY)
+    assert item.next_date == dt.date(2026, 4, 5)
+
+
+def test_finds_a_subscription_among_other_purchases():
+    purchases = charges("Shop", ("2025-12-20", "31"), ("2026-01-09", "12"), ("2026-02-17", "54"))
+    [item] = find_recurring(purchases + monthly("Shop", "14.99", *["14.99"] * 3), TODAY)
+    assert item.amount == Decimal("14.99")
+
+
+def test_needs_more_proof_when_other_charges_do_not_fit():
+    rides = charges("Transit", ("2026-01-20", "4.10"), ("2026-02-11", "5.20"))
+    assert find_recurring(rides + monthly("Transit", "3.51", "3.51", "3.51"), TODAY) == []
+
+
+def test_ignores_weekly_shopping_with_different_totals():
+    totals = zip(range(6), ("60", "90", "70", "100", "65", "85"), strict=True)
+    start = dt.date(2026, 2, 10)
+    shop = [((start + dt.timedelta(days=7 * n)).isoformat(), amount) for n, amount in totals]
+    assert find_recurring(charges("Market", *shop), TODAY) == []
 
 
 def test_says_when_a_bill_is_different_each_time():

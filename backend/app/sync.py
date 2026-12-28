@@ -3,13 +3,13 @@
 import datetime as dt
 import uuid
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.bank import BankAccount, BankError, BankProvider, BankTransaction, SyncPage, get_provider
 from app.db import system_session, user_session
-from app.models import Account, BankConnection, Transaction
+from app.models import Account, BankConnection, CategoryRule, Transaction
 from app.security import decrypt_token
 
 MUTATED_WHILE_PAGING = "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION"
@@ -112,6 +112,8 @@ def _save(db: Session, connection: BankConnection, pages: list[SyncPage]) -> Non
             ],
         )
 
+    # Read before the pending transactions are deleted.
+    fixes = _pending_fixes(db, connection, list(transactions.values()))
     if removed:
         db.execute(delete(Transaction).where(Transaction.provider_transaction_id.in_(removed)))
 
@@ -145,6 +147,48 @@ def _save(db: Session, connection: BankConnection, pages: list[SyncPage]) -> Non
                 for item in transactions.values()
             ],
         )
+        for item_id, category in fixes.items():
+            db.execute(
+                update(Transaction)
+                .where(
+                    Transaction.provider_transaction_id == item_id,
+                    Transaction.own_category.is_(None),
+                )
+                .values(own_category=category)
+            )
+        _apply_category_rules(db, connection, list(transactions))
+
+
+def _pending_fixes(
+    db: Session, connection: BankConnection, items: list[BankTransaction]
+) -> dict[str, str]:
+    """Categories the user gave to pending transactions, by the id of the one replacing each."""
+    replaced = {item.pending_id: item.id for item in items if item.pending_id}
+    if not replaced:
+        return {}
+    found = db.execute(
+        select(Transaction.provider_transaction_id, Transaction.own_category).where(
+            Transaction.user_id == connection.user_id,
+            Transaction.provider_transaction_id.in_(replaced),
+            Transaction.own_category.is_not(None),
+        )
+    ).all()
+    return {replaced[pending_id]: category for pending_id, category in found}
+
+
+def _apply_category_rules(db: Session, connection: BankConnection, saved: list[str]) -> None:
+    """Give new transactions the category the user already picked for their merchant."""
+    db.execute(
+        update(Transaction)
+        .where(
+            Transaction.provider_transaction_id.in_(saved),
+            Transaction.own_category.is_(None),
+            CategoryRule.user_id == connection.user_id,
+            CategoryRule.merchant == func.coalesce(Transaction.merchant_name, Transaction.name),
+        )
+        .values(own_category=CategoryRule.category)
+        .execution_options(synchronize_session=False)
+    )
 
 
 def _upsert(db: Session, model: type, key: str, rows: list[dict]) -> None:

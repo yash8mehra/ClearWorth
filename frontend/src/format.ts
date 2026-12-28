@@ -5,6 +5,18 @@ export function money(value: number, currency: string | null): string {
   return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(value);
 }
 
+/** Without cents, for estimates and graph labels. "$12.4K" when `short`. */
+export function roundMoney(value: number, currency: string | null, short = false): string {
+  return new Intl.NumberFormat("en-US", {
+    ...(currency ? { style: "currency", currency } : {}),
+    ...(short && Math.abs(value) >= 10_000
+      ? { notation: "compact", maximumFractionDigits: 1 }
+      : { maximumFractionDigits: 0 }),
+    // Without this, a small negative number would be written as "-$0".
+    signDisplay: "negative",
+  }).format(value);
+}
+
 /** Amounts arrive with money out as positive. People expect a plus on money coming in. */
 export function signedMoney(amount: string, currency: string | null): string {
   const value = Number(amount);
@@ -40,6 +52,24 @@ export function thisMonth(): string {
 function fromParts(date: string): Date {
   const [year = 0, month = 1, dayOfMonth = 1] = date.split("-").map(Number);
   return new Date(year, month - 1, dayOfMonth);
+}
+
+/** The last day of the month that starts on this date. */
+export function lastDayOf(month: string): string {
+  const first = fromParts(month);
+  return isoDate(new Date(first.getFullYear(), first.getMonth() + 1, 0));
+}
+
+/** "2026-01-01" becomes "Jan", or "Jan 2026" with the year. */
+export function shortMonth(date: string, year = false): string {
+  return fromParts(date).toLocaleDateString("en-US", {
+    month: "short",
+    year: year ? "numeric" : undefined,
+  });
+}
+
+export function daysBetween(from: string, to: string): number {
+  return Math.round((fromParts(to).getTime() - fromParts(from).getTime()) / 86_400_000);
 }
 
 /** "2026-01-01" becomes "January 2026". */
@@ -85,4 +115,10 @@ export function groupByDay(transactions: Transaction[]): [string, Transaction[]]
  */
 export function barLength(amount: string, largest: number): number {
   return largest ? Math.sqrt(Math.abs(Number(amount)) / largest) * 100 : 0;
+}
+
+/** Takes and returns the first day of a month, such as 2026-02-01. */
+export function monthBefore(month: string): string {
+  const first = fromParts(month);
+  return isoDate(new Date(first.getFullYear(), first.getMonth() - 1, 1));
 }

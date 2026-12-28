@@ -1,12 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChartColumn, House, List, LogOut, TrendingUp } from "lucide-react";
 import { useEffect } from "react";
 import { Navigate, NavLink, Route, Routes } from "react-router";
 
 import { api, BANK_DATA, type User } from "./api";
 import { ConnectBank } from "./ConnectBank";
-import { Dashboard } from "./Dashboard";
+import { ForecastPage } from "./ForecastPage";
+import { ICON } from "./icons";
 import { LedgerPreview } from "./LedgerPreview";
+import { Logo } from "./Logo";
+import { Overview } from "./Overview";
+import { SpendingPage } from "./SpendingPage";
 import { TransactionsPage } from "./TransactionsPage";
+
+const PAGES = [
+  { to: "/", name: "Overview", Icon: House },
+  { to: "/spending", name: "Spending", Icon: ChartColumn },
+  { to: "/forecast", name: "Forecast", Icon: TrendingUp },
+  { to: "/transactions", name: "Transactions", Icon: List },
+];
 
 export function HomePage({ user }: { user: User }) {
   const queryClient = useQueryClient();
@@ -39,18 +51,20 @@ export function HomePage({ user }: { user: User }) {
   return (
     <>
       <header className="top-bar">
-        <p className="wordmark">ClearWorth</p>
+        <Logo />
         {connected && (
-          <nav>
-            <NavLink to="/" end>
-              Dashboard
-            </NavLink>
-            <NavLink to="/transactions">Transactions</NavLink>
+          <nav aria-label="Pages">
+            {PAGES.map(({ to, name, Icon }) => (
+              <NavLink key={to} to={to} end viewTransition>
+                <Icon {...ICON} />
+                {name}
+              </NavLink>
+            ))}
           </nav>
         )}
-        <p className="top-bar-email">{user.email}</p>
-        <button className="link-button" onClick={() => logOut.mutate()}>
-          Log out
+        <p className="top-bar-email">{user.demo ? "Demo account" : user.email}</p>
+        <button className="log-out" onClick={() => logOut.mutate()}>
+          <LogOut {...ICON} /> Log out
         </button>
       </header>
 
@@ -72,13 +86,17 @@ export function HomePage({ user }: { user: User }) {
             </p>
             <ConnectBank provider={data.provider} />
           </div>
-          <LedgerPreview />
+          <div className="card">
+            <LedgerPreview />
+          </div>
         </main>
       )}
 
       {connected && (
         <Routes>
-          <Route path="/" element={<Dashboard connections={data.connections} />} />
+          <Route path="/" element={<Overview connections={data.connections} />} />
+          <Route path="/spending" element={<SpendingPage connections={data.connections} />} />
+          <Route path="/forecast" element={<ForecastPage />} />
           <Route path="/transactions" element={<TransactionsPage {...data} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

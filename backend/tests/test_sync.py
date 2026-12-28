@@ -20,10 +20,12 @@ ACCOUNT = BankAccount(
 )
 
 
-def transaction(item_id: str, amount: str = "5.00", pending: bool = False) -> BankTransaction:
+def transaction(
+    item_id: str, amount: str = "5.00", pending: bool = False, was: str | None = None
+) -> BankTransaction:
     return BankTransaction(
         item_id, "acc", dt.date(2026, 1, 2), "Coffee", None, Decimal(amount), "USD",
-        "FOOD_AND_DRINK", None, pending,
+        "FOOD_AND_DRINK", None, pending, was,
     )  # fmt: skip
 
 
@@ -103,6 +105,28 @@ def test_applies_changes_and_removals(connection_id, bank):
     bank(("c1", page("c2", [transaction("a", "6.00"), transaction("posted", "7.50")], ["p"])))
     sync.sync_connection(connection_id)
     assert saved() == {"a": (Decimal("6.00"), False), "posted": (Decimal("7.50"), False)}
+
+
+def test_a_category_fix_follows_a_pending_charge_when_it_posts(connection_id, bank):
+    bank((None, page("c1", [transaction("p", pending=True), transaction("a")])))
+    sync.sync_connection(connection_id)
+    with system_session() as db:
+        db.scalar(
+            select(Transaction).where(Transaction.provider_transaction_id == "p")
+        ).own_category = "TRAVEL"
+
+    # The new charge and the removal can arrive on different pages of one sync.
+    bank(
+        ("c1", page("c2", removed=["p"], has_more=True)),
+        ("c2", page("c3", [transaction("posted", "7.50", was="p")])),
+    )
+    sync.sync_connection(connection_id)
+    with system_session() as db:
+        rows = db.scalars(select(Transaction)).all()
+        assert {t.provider_transaction_id: t.own_category for t in rows} == {
+            "a": None,
+            "posted": "TRAVEL",
+        }
 
 
 def test_later_pages_win_within_one_sync(connection_id, bank):

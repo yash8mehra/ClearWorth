@@ -3,7 +3,8 @@ import type { FormEvent } from "react";
 import { Link } from "react-router";
 
 import { api } from "./api";
-import { LedgerPreview } from "./LedgerPreview";
+import { Logo } from "./Logo";
+import { WaterPreview } from "./WaterPreview";
 
 const TEXT = {
   signup: {
@@ -33,18 +34,31 @@ export function AuthPage({ mode }: { mode: "signup" | "login" }) {
     onSuccess: (user) => queryClient.setQueryData(["me"], user),
   });
 
+  const demo = useMutation({
+    mutationFn: api.tryDemo,
+    onSuccess: (user) => queryClient.setQueryData(["me"], user),
+  });
+  const error = demo.error ?? submit.error;
+
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    demo.reset();
     submit.mutate({ email: String(form.get("email")), password: String(form.get("password")) });
   }
 
   return (
     <main className="auth">
       <section className="auth-intro">
-        <p className="wordmark">ClearWorth</p>
-        <p className="auth-pitch">See what comes in and what goes out, across every account</p>
-        <LedgerPreview />
+        <Logo />
+        <div>
+          <p className="auth-pitch">See how deep your money runs</p>
+          <p className="on-dark">
+            Every account as one level that rises with each paycheck, falls with each bill, and
+            carries on into next month.
+          </p>
+        </div>
+        <WaterPreview />
       </section>
       <form className="auth-form" onSubmit={onSubmit}>
         <h1>{text.heading}</h1>
@@ -69,15 +83,24 @@ export function AuthPage({ mode }: { mode: "signup" | "login" }) {
             {text.passwordHint}
           </p>
         )}
-        {submit.error && (
+        {error && (
           <p className="error" role="alert">
-            {submit.error.message}
+            {error.message}
           </p>
         )}
         <button className="button" disabled={submit.isPending}>
           {text.action}
         </button>
-        <p className="hint">
+        <button
+          className="button button-secondary"
+          type="button"
+          disabled={demo.isPending}
+          onClick={() => demo.mutate()}
+        >
+          Try a demo account
+        </button>
+        <p className="hint">Two years of made-up transactions, with no sign-up</p>
+        <p className="auth-other">
           {text.other} <Link to={text.otherPath}>{text.otherLink}</Link>
         </p>
       </form>

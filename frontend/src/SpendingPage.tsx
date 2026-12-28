@@ -1,56 +1,65 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Link } from "react-router";
 
 import { api, BANK_DATA, type Connection, type MonthSummary, type Summary } from "./api";
 import { Budgets } from "./Budgets";
 import { category, money, monthName, shortDate, thisMonth } from "./format";
+import { CategoryIcon, ICON } from "./icons";
 import { MonthTrend } from "./MonthTrend";
+import { BrokenBanks } from "./Overview";
 import { RecurringBills } from "./RecurringBills";
+import { SpendingPace } from "./SpendingPace";
 
-export function Dashboard({ connections }: { connections: Connection[] }) {
+export function SpendingPage({ connections }: { connections: Connection[] }) {
   const [picked, setPicked] = useState<string | null>(null);
   const summary = useQuery({ queryKey: [BANK_DATA, "summary"], queryFn: api.summary });
 
   const data = summary.data;
   const month = data?.months.find((item) => item.month === picked) ?? data?.months.at(-1);
   const syncing = connections.some((connection) => connection.status === "syncing");
-  const broken = connections.filter(
-    ({ status }) => status === "error" || status === "needs_reconnect",
-  );
 
   return (
-    <main className="dashboard">
-      {broken.map(({ id, institution_name }) => (
-        <p key={id} className="error">
-          {institution_name} isn't updating, so these numbers may be out of date.{" "}
-          <Link to="/transactions">Check {institution_name}</Link>
-        </p>
-      ))}
-      {summary.isPending && <p>Adding up your transactions…</p>}
+    <main>
+      <title>Spending | ClearWorth</title>
+      {data && month ? (
+        <Totals summary={data} month={month} onPick={setPicked} />
+      ) : (
+        <div className="band">
+          <div className="band-inner">
+            <h1>Spending</h1>
+          </div>
+        </div>
+      )}
+      <div className="page">
+      <BrokenBanks connections={connections} />
+      {summary.isPending && <p className="card">Adding up your transactions…</p>}
       {summary.error && (
-        <p className="error" role="alert">
+        <p className="card error" role="alert">
           {summary.error.message}
         </p>
       )}
       {data && !month && (
-        <p>
+        <p className="card">
           {syncing
             ? "Getting your transactions from the bank. This can take a minute."
             : "No transactions in the last 12 months. New ones appear here after the bank reports them."}
         </p>
       )}
       {data && month && (
-        <>
-          <Totals summary={data} month={month} onPick={setPicked} />
-          <div className="dashboard-columns">
+        <div className="spending">
+          <div className="stack">
             <Categories month={month} currency={data.currency} />
             <MonthTrend summary={data} selected={month.month} onSelect={setPicked} />
+          </div>
+          <div className="stack">
             <Budgets month={month} currency={data.currency} />
             <RecurringBills />
           </div>
-        </>
+        </div>
       )}
+      </div>
     </main>
   );
 }
@@ -69,34 +78,38 @@ function Totals({ summary, month, onPick }: TotalsProps) {
   ].filter(Boolean);
 
   return (
-    <section className="totals" aria-labelledby="month-heading">
-      <div className="totals-head">
+    <section className="band" aria-labelledby="month-heading">
+      <div className="band-inner band-split">
+      <div>
+      <div className="band-head">
         <h1 id="month-heading">{monthName(month.month)}</h1>
         <div className="month-steps">
           <button
-            className="link-button"
+            className="round-button"
+            aria-label="Previous month"
             disabled={!earlier}
             onClick={() => earlier && onPick(earlier.month)}
           >
-            Previous month
+            <ChevronLeft {...ICON} />
           </button>
           <button
-            className="link-button"
+            className="round-button"
+            aria-label="Next month"
             disabled={!later}
             onClick={() => later && onPick(later.month)}
           >
-            Next month
+            <ChevronRight {...ICON} />
           </button>
         </div>
       </div>
       <dl className="figures">
+        <div className="figure-main">
+          <dt>Spending</dt>
+          <dd>{show(month.spending)}</dd>
+        </div>
         <div>
           <dt>Income</dt>
           <dd className="money-in">{show(month.income)}</dd>
-        </div>
-        <div>
-          <dt>Spending</dt>
-          <dd>{show(month.spending)}</dd>
         </div>
         <div>
           <dt>Left over</dt>
@@ -117,6 +130,9 @@ function Totals({ summary, month, onPick }: TotalsProps) {
       {summary.history_start && month.month.slice(0, 7) === summary.history_start.slice(0, 7) && (
         <p className="hint">Your transactions start on {shortDate(summary.history_start)}.</p>
       )}
+      </div>
+      <SpendingPace month={month} currency={currency} />
+      </div>
     </section>
   );
 }
@@ -124,21 +140,27 @@ function Totals({ summary, month, onPick }: TotalsProps) {
 function Categories({ month, currency }: { month: MonthSummary; currency: string | null }) {
   const largest = Math.max(0, ...month.categories.map((item) => Number(item.amount)));
   return (
-    <section aria-labelledby="categories-heading">
+    <section className="card" aria-labelledby="categories-heading">
       <h2 id="categories-heading">Spending by category</h2>
       {month.categories.length === 0 && <p className="hint">No spending in this month.</p>}
-      <ul>
+      <ul className="rows">
         {month.categories.map((item) => {
           const amount = Number(item.amount);
           // Refunds can push a category below zero, which has no length to draw.
           const width = largest > 0 ? (Math.max(0, amount) / largest) * 100 : 0;
           return (
-            <li key={item.category} className="measure">
-              <span>{category(item.category)}</span>
-              <span className="amount">{money(amount, currency)}</span>
-              <span className="track" aria-hidden="true">
-                <span style={{ width: `${width}%` }} />
-              </span>
+            <li key={item.category}>
+              <Link
+                className="category-row"
+                to={`/transactions?${new URLSearchParams({ category: item.category, month: month.month })}`}
+              >
+                <CategoryIcon name={item.category} />
+                <span className="row-title">{category(item.category)}</span>
+                <span className="amount">{money(amount, currency)}</span>
+                <span className="track" aria-hidden="true">
+                  <span style={{ width: `${width}%` }} />
+                </span>
+              </Link>
             </li>
           );
         })}

@@ -1,15 +1,22 @@
 """What each bank category means for a budget. The names are Plaid's:
 https://plaid.com/documents/transactions-personal-finance-category-taxonomy.csv"""
 
-from sqlalchemy import ColumnElement, and_, case, func, or_
+from sqlalchemy import ColumnElement, and_, case, func, or_, select
 
-from app.models import Transaction
+from app.models import Account, Transaction
 
 # Money moving between accounts, cash withdrawals and borrowed money. Counting these would
 # count the same dollar twice, or call a loan income.
-NOT_COUNTED = {"TRANSFER_IN", "TRANSFER_OUT", "LOAN_DISBURSEMENTS"}
+NOT_COUNTED = {"TRANSFER_IN", "TRANSFER_OUT", "LOAN_DISBURSEMENTS", "TRANSFER"}
 # The purchases on the card were already counted, so paying it off isn't more spending.
 CARD_PAYMENT = "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"
+# Cash and paper checks paid into a bank. Plaid files these under transfers, but they are
+# usually new money, such as a paycheck.
+DEPOSIT = "TRANSFER_IN_DEPOSIT"
+
+# Loan and investment accounts show the other side of money that already left a bank account.
+# Counting a loan payment arriving there would cancel the payment itself.
+COUNTED_ACCOUNTS = ["depository", "credit"]
 
 UNCATEGORIZED = "UNCATEGORIZED"
 
@@ -31,8 +38,21 @@ SPENDING_CATEGORIES = [
 ]
 
 
+# What a user can move a transaction to. TRANSFER is ours, for money that shouldn't count.
+OWN_CATEGORIES = [*SPENDING_CATEGORIES, "INCOME", "TRANSFER"]
+
+
+def _category() -> ColumnElement[str | None]:
+    return func.coalesce(Transaction.own_category, Transaction.category)
+
+
+def _detail() -> ColumnElement[str | None]:
+    """The bank's finer category, which says nothing once the user has picked another one."""
+    return case((Transaction.own_category.is_(None), Transaction.category_detail))
+
+
 def category_name() -> ColumnElement[str]:
-    known = case((Transaction.category == "OTHER", None), else_=Transaction.category)
+    known = case((_category() == "OTHER", None), else_=_category())
     return func.coalesce(known, UNCATEGORIZED)
 
 
@@ -42,17 +62,20 @@ def kind() -> ColumnElement[str]:
     A refund stays in its own category as negative spending, so it cancels the purchase
     instead of looking like income.
     """
+    other_side = select(Account.id).where(Account.type.not_in(COUNTED_ACCOUNTS))
     return case(
+        (Transaction.account_id.in_(other_side), "not_counted"),
+        (_detail() == DEPOSIT, "income"),
         (
             or_(
-                Transaction.category.in_(NOT_COUNTED),
-                Transaction.category_detail == CARD_PAYMENT,
+                _category().in_(NOT_COUNTED),
+                _detail() == CARD_PAYMENT,
             ),
             "not_counted",
         ),
         (
             or_(
-                Transaction.category == "INCOME",
+                _category() == "INCOME",
                 and_(category_name() == UNCATEGORIZED, Transaction.amount < 0),
             ),
             "income",

@@ -1,29 +1,46 @@
+/* ClearWorth looks like a lake. The balance is its water level, a depth gauge measures it, and
+   a yellow buoy marks today. Dark bands are the sky over the water. Everything else is quiet. */
+
 :root {
-  --lake: #12394a;
-  --lake-hover: #1d4d62;
-  --lake-soft: #456270;
-  --glass: #cfe3e6;
-  --mist: #f1f6f7;
-  --in: #0a7358;
-  --marigold: #f5c451;
-  --alert: #a93424;
+  --ink: #07262d;
+  --text-soft: #3b565d;
+  --text-muted: #526a70;
+  --page: #e9f1ef;
+  --card: #fff;
+  --raised: #eef5f3;
+  --tint: #d5ebe6;
+  --rule: rgb(7 38 45 / 0.11);
+  --edge-line: rgb(7 38 45 / 0.45);
+
+  --sky: #06313a;
+  --sky-raised: #0f434d;
+  --sky-rule: rgb(255 255 255 / 0.18);
+  --sky-text: #b5d2d1;
+
+  --lake: #19767c;
+  --in: #0a6f64;
+  --out: #c4452a;
+  --in-dark: #6fe0cf;
+  --out-dark: #ff9273;
+  --sun: #ffc83a;
+  --sun-hover: #ffd76b;
+
   --display: "Bricolage Grotesque Variable", sans-serif;
   --body: "Hanken Grotesk Variable", sans-serif;
 
-  /* What the ledger is drawn with. The login panel swaps these for its dark background. */
-  --text-soft: var(--lake-soft);
-  --rule: rgb(18 57 74 / 0.1);
-  --centre-line: var(--glass);
-  --bar-out: var(--lake);
+  --bar-out: var(--out);
   --bar-in: var(--in);
+  --centre-line: var(--ink);
 
-  --edge: 1.5rem;
-  --ease: 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  --edge: max(2rem, (100vw - 75rem) / 2);
+  --curve: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease: 160ms var(--curve);
 
-  color: var(--lake);
-  background: white;
+  color: var(--ink);
+  background: var(--page);
   font-family: var(--body);
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
 *,
@@ -32,11 +49,17 @@
   box-sizing: border-box;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 body,
 h1,
 h2,
 p,
-ul {
+ul,
+dl,
+dd {
   margin: 0;
 }
 
@@ -48,24 +71,36 @@ ul {
 h1,
 h2,
 .wordmark,
+.big-figure,
+.figure,
+.figures dd,
 .auth-pitch {
   font-family: var(--display);
-  font-weight: 500;
   text-wrap: balance;
 }
 
 h1 {
-  font-size: 1.75rem;
-  line-height: 2rem;
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.5rem;
 }
 
 h2 {
-  font-size: 1rem;
-  line-height: 1.5rem;
+  font-size: 1.3125rem;
+  font-weight: 650;
+  font-stretch: 88%;
+  line-height: 1.75rem;
 }
 
 a {
   color: inherit;
+  text-decoration-color: color-mix(in srgb, currentcolor 35%, transparent);
+  text-underline-offset: 0.25em;
+  transition: text-decoration-color var(--ease);
+}
+
+a:hover {
+  text-decoration-color: currentcolor;
 }
 
 button,
@@ -75,13 +110,14 @@ select {
   color: inherit;
 }
 
-button {
+button,
+summary {
   cursor: pointer;
 }
 
 button:disabled {
   cursor: default;
-  opacity: 0.55;
+  opacity: 0.45;
 }
 
 :focus-visible {
@@ -89,332 +125,39 @@ button:disabled {
   outline-offset: 2px;
 }
 
+.top-bar :focus-visible,
+.band :focus-visible,
+.graph :focus-visible,
+.auth-intro :focus-visible {
+  outline-color: var(--sun);
+}
+
 input,
 select {
   width: 100%;
   height: 2.75rem;
   padding: 0 0.75rem;
-  background: white;
-  border: 1px solid var(--lake-soft);
-  border-radius: 8px;
+  background: var(--card);
+  border: 1px solid var(--edge-line);
+  border-radius: 10px;
+  transition: border-color var(--ease);
+}
+
+input:hover,
+select:hover {
+  border-color: var(--ink);
 }
 
 input::placeholder {
-  color: var(--lake-soft);
+  color: var(--text-muted);
   opacity: 1;
 }
 
-.button {
-  min-height: 2.75rem;
-  padding: 0.5rem 1.25rem;
-  color: white;
-  background: var(--lake);
-  border: 1px solid var(--lake);
-  border-radius: 8px;
-  font-weight: 500;
-  transition:
-    background-color var(--ease),
-    transform var(--ease);
-}
-
-.button:enabled:hover {
-  background: var(--lake-hover);
-}
-
-.button:enabled:active {
-  transform: scale(0.98);
-}
-
-.button-secondary {
-  color: var(--lake);
-  background: transparent;
-  border-color: var(--lake-soft);
-}
-
-.button-secondary:enabled:hover {
-  background: rgb(207 227 230 / 0.5);
-}
-
-.link-button {
-  min-height: 2rem;
-  padding: 0;
-  background: none;
-  border: 0;
-}
-
-.link-button,
-a {
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, currentcolor 40%, transparent);
-  text-underline-offset: 0.25em;
-  transition: text-decoration-color var(--ease);
-}
-
-.link-button:enabled:hover,
-a:hover {
-  text-decoration-color: currentcolor;
-}
-
-.hint {
-  color: var(--text-soft);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-}
-
-.error {
-  color: var(--alert);
-}
-
-.wordmark {
-  font-size: 1.25rem;
-  font-weight: 600;
-  line-height: 1.5rem;
-}
-
-.page-message {
-  display: grid;
-  justify-items: start;
-  gap: 1rem;
-  padding: 2rem var(--edge);
-}
-
-/* Sign up and log in */
-
-.auth {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  min-height: 100dvh;
-}
-
-.auth-intro {
-  --text-soft: #a9c5cd;
-  --rule: rgb(255 255 255 / 0.12);
-  --centre-line: rgb(255 255 255 / 0.3);
-  --bar-out: var(--glass);
-  --bar-in: #86dcb4;
-
-  display: flex;
-  flex-direction: column;
-  gap: 3rem;
-  min-width: 0;
-  padding: clamp(1.5rem, 4vw, 3.5rem);
-  padding-bottom: 0;
-  color: white;
-  background: var(--lake);
-}
-
-.auth-pitch {
-  max-width: 16ch;
-  font-size: clamp(1.75rem, 4vw, 3.5rem);
-  letter-spacing: -0.02em;
-  line-height: 1.08;
-}
-
-/* The preview fills whatever height is left and runs past the bottom edge. */
-.auth-intro .preview {
-  flex: 1 1 0;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.auth-form {
-  display: grid;
-  align-content: center;
-  gap: 1rem;
-  width: 100%;
-  max-width: 26rem;
-  margin: 0 auto;
-  padding: 2rem var(--edge);
-}
-
-.auth-form h1 {
-  margin-bottom: 0.5rem;
-}
-
-.auth-form label {
-  display: grid;
-  gap: 0.5rem;
-  font-weight: 500;
-}
-
-.auth-form label input {
-  font-weight: 400;
-}
-
-/* The password rule belongs to the field above it. */
-.auth-form label + .hint {
-  margin-top: -0.5rem;
-}
-
-/* Signed in */
-
-.top-bar {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-  height: 3.5rem;
-  padding: 0 var(--edge);
-  color: white;
-  background: var(--lake);
-}
-
-/* Lake on lake would hide the focus ring. */
-.top-bar :focus-visible {
-  outline-color: var(--marigold);
-}
-
-.top-bar nav {
-  display: flex;
-  gap: 1.25rem;
-}
-
-.top-bar nav a {
-  padding: 0.25rem 0;
-  text-decoration: none;
-}
-
-.top-bar nav a:hover,
-.top-bar nav a[aria-current="page"] {
-  text-decoration: underline;
-  text-decoration-color: currentcolor;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.5em;
-}
-
-.top-bar-email {
-  overflow: hidden;
-  margin-left: auto;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.top-bar .link-button {
+svg {
   flex: none;
 }
 
-.welcome {
-  display: grid;
-  grid-template-columns: minmax(0, 26rem) minmax(0, 44rem);
-  align-items: center;
-  justify-content: center;
-  gap: clamp(3rem, 7vw, 6rem);
-  min-height: calc(100dvh - 3.5rem);
-  padding: 3rem var(--edge);
-}
-
-.welcome-text {
-  display: grid;
-  justify-items: start;
-  gap: 1.25rem;
-}
-
-.welcome h1 {
-  font-size: clamp(2rem, 4vw, 2.75rem);
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-}
-
-.connect {
-  display: grid;
-  justify-items: start;
-  gap: 0.75rem;
-}
-
-.home {
-  display: grid;
-  grid-template-columns: 17.5rem minmax(0, 1fr);
-  min-height: calc(100dvh - 3.5rem);
-}
-
-/* Account buttons have 0.75rem of padding, and everything else is inset to match, so all
-   the text in the sidebar starts on one line. */
-.accounts {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  padding: 1.5rem calc(var(--edge) - 0.75rem);
-  background: var(--mist);
-}
-
-.accounts > .connect,
-.bank > :not(.account) {
-  margin-inline: 0.75rem;
-}
-
-.account {
-  display: grid;
-  width: 100%;
-  margin-top: 0.25rem;
-  padding: 0.5rem 0.75rem;
-  text-align: left;
-  background: none;
-  border: 0;
-  border-radius: 8px;
-  transition: background-color var(--ease);
-}
-
-.bank .hint + .account {
-  margin-top: 0.5rem;
-}
-
-.account:hover {
-  background: rgb(207 227 230 / 0.5);
-}
-
-.account[aria-pressed="true"] {
-  background: var(--glass);
-}
-
-.account-all {
-  margin-top: 0;
-  font-weight: 500;
-}
-
-.account-mask {
-  color: var(--lake-soft);
-  white-space: nowrap;
-}
-
-.account-balance {
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-.bank-actions {
-  display: flex;
-  gap: 1rem;
-  padding-top: 0.5rem;
-  font-size: 0.875rem;
-}
-
-.ledger {
-  width: 100%;
-  max-width: 84rem;
-  padding: 1.5rem clamp(1.5rem, 3vw, 2.5rem) 4rem;
-}
-
-.ledger-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 2rem;
-  margin-bottom: 1.5rem;
-}
-
-.ledger-head input {
-  max-width: 17rem;
-}
-
-.ledger-empty {
-  padding: 0.5rem 0;
-}
-
-.ledger > .button {
-  margin-top: 1.5rem;
-}
-
-/* Dashboard */
+/* Small shared pieces */
 
 .sr-only {
   position: absolute;
@@ -425,108 +168,1095 @@ a:hover {
   white-space: nowrap;
 }
 
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  color: var(--ink);
+  background: var(--sun);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-weight: 650;
+  text-decoration: none;
+  transition:
+    background-color var(--ease),
+    transform var(--ease);
+}
+
+.button:not(:disabled):hover {
+  background: var(--sun-hover);
+}
+
+.button:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+.button-secondary {
+  background: transparent;
+  border-color: var(--edge-line);
+  font-weight: 550;
+}
+
+.button-secondary:not(:disabled):hover {
+  background: var(--tint);
+}
+
+.link-button {
+  min-height: 2rem;
+  padding: 0;
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentcolor 35%, transparent);
+  text-underline-offset: 0.25em;
+  transition: text-decoration-color var(--ease);
+}
+
+.link-button:enabled:hover {
+  text-decoration-color: currentcolor;
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+}
+
+.error {
+  color: var(--out);
+}
+
 .money-in {
   color: var(--in);
 }
 
 .amount {
   text-align: right;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-.dashboard {
-  display: grid;
-  gap: 2.5rem;
-  max-width: 84rem;
-  margin: 0 auto;
-  padding: 2rem clamp(1.25rem, 3vw, 2.5rem) 4rem;
+.amount .hint {
+  display: block;
 }
 
-.totals-head {
+.row-title {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.375rem;
+  font-weight: 700;
+  font-stretch: 85%;
+  line-height: 1.75rem;
+}
+
+.page-message {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  padding: 2rem var(--edge);
+}
+
+.category-icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--lake);
+  background: var(--raised);
+  border-radius: 10px;
+}
+
+.card {
+  min-width: 0;
+  padding: 1.5rem;
+  background: var(--card);
+  border-radius: 18px;
+}
+
+.card-tinted {
+  background: var(--tint);
+}
+
+.card-tinted .hint {
+  color: var(--text-soft);
+}
+
+.card-tinted .category-icon {
+  background: rgb(255 255 255 / 0.6);
+}
+
+.card-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 0.75rem 2rem;
+  gap: 0.25rem 1rem;
+}
+
+.card > h2 + *,
+.card-head + * {
+  margin-top: 0.75rem;
+}
+
+.rows > li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.card > * + .rows {
+  margin-top: 1rem;
+}
+
+.notice {
+  padding: 0.875rem 1.25rem;
+  background: #fff1cc;
+  border-radius: 12px;
+}
+
+/* The bar at the top, and the dark band that opens every page */
+
+.top-bar {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  height: 4.5rem;
+  padding: 0 var(--edge);
+  color: white;
+  background: var(--sky);
+}
+
+.top-bar nav {
+  display: flex;
+  gap: 0.25rem;
+  margin-left: 0.5rem;
+}
+
+.top-bar nav a,
+.log-out {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.5rem;
+  padding: 0 0.875rem;
+  color: var(--sky-text);
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color var(--ease),
+    background-color var(--ease);
+}
+
+.top-bar nav a:hover,
+.log-out:hover {
+  color: white;
+  background: var(--sky-raised);
+}
+
+.top-bar nav a[aria-current="page"] {
+  color: white;
+  background: var(--sky-raised);
+}
+
+.top-bar nav a[aria-current="page"] svg {
+  color: var(--sun);
+}
+
+.top-bar-email {
+  overflow: hidden;
+  margin-left: auto;
+  color: var(--sky-text);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.log-out {
+  margin-right: -0.875rem;
+}
+
+.band,
+.graph {
+  color: white;
+  background: var(--sky);
+}
+
+.band-inner {
+  padding: 1.5rem var(--edge) 2.5rem;
+}
+
+.band-inner h1:only-child {
+  font-size: 2.5rem;
+  font-weight: 700;
+  font-stretch: 82%;
+  letter-spacing: -0.01em;
+  line-height: 2.75rem;
+}
+
+.band .hint,
+.on-dark {
+  color: var(--sky-text);
+}
+
+.on-dark {
+  font-size: 1rem;
+}
+
+.band-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.band-head h1 {
+  min-width: 9.5rem;
 }
 
 .month-steps {
   display: flex;
-  gap: 1.25rem;
+  gap: 0.375rem;
+}
+
+.round-button {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  color: white;
+  background: var(--sky-raised);
+  border: 0;
+  border-radius: 10px;
+  transition: background-color var(--ease);
+}
+
+.round-button:enabled:hover {
+  background: var(--lake);
+}
+
+.big-figure {
+  font-size: clamp(3rem, 6.4vw, 5.25rem);
+  font-weight: 750;
+  font-stretch: 78%;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+.big-figure small {
+  font-size: 0.36em;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+/* A headline number with its graph beside it. */
+.band-split {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 1.5rem 3rem;
+}
+
+.band-split .figure-main {
+  flex-basis: 100%;
+}
+
+.band-split .big-figure {
+  font-size: clamp(2.75rem, 4.6vw, 4.25rem);
+}
+
+.pace-graph {
+  min-width: 0;
+}
+
+.pace-graph .plot {
+  margin-right: calc(var(--edge) * -1);
+}
+
+.pace-graph b {
+  color: white;
+  font-weight: 650;
 }
 
 .figures {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem clamp(2rem, 6vw, 5rem);
-  margin: 1rem 0 0.5rem;
+  align-items: end;
+  gap: 1rem clamp(1.75rem, 4vw, 3.5rem);
 }
 
 .figures dt {
-  color: var(--text-soft);
+  color: var(--text-muted);
 }
 
 .figures dd {
-  margin: 0;
-  font-family: var(--display);
-  font-size: clamp(1.75rem, 3.5vw, 2.5rem);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  font-size: 1.75rem;
+  font-weight: 650;
+  font-stretch: 85%;
+  line-height: 1.2;
 }
 
-.dashboard-columns {
+.band .figures {
+  margin: 0.5rem 0;
+}
+
+.band .figures dt {
+  color: var(--sky-text);
+}
+
+.band .money-in {
+  color: var(--in-dark);
+}
+
+.band .figure-main dd {
+  font-size: clamp(3rem, 6.4vw, 5.25rem);
+  font-weight: 750;
+  font-stretch: 78%;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.figure {
+  font-size: 2.75rem;
+  font-weight: 700;
+  font-stretch: 80%;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+.card > .figure + .hint {
+  margin-top: 0.375rem;
+}
+
+.page {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 3rem clamp(2.5rem, 5vw, 5rem);
+  gap: 1.25rem;
+  padding: 1.25rem var(--edge) 5rem;
+}
+
+.stack {
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+  min-width: 0;
+}
+
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 1.25rem;
+}
+
+.spending,
+.forecast {
+  display: grid;
+  grid-template-columns: minmax(0, 13fr) minmax(0, 11fr);
+  gap: 1.25rem;
   align-items: start;
 }
 
-.dashboard-columns h2 {
-  margin-bottom: 0.5rem;
-  font-size: 1.25rem;
+.forecast {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
 }
 
-.dashboard-columns h2 + .hint:not(.trend-key) {
-  margin-bottom: 0.75rem;
+/* The balance graph */
+
+.graph {
+  padding-top: 1rem;
 }
 
-/* A name and an amount, with an optional bar and details underneath. */
-.measure {
+.graph-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1.25rem 2rem;
+  padding: 0 var(--edge);
+}
+
+.graph-head > :first-child {
+  flex: 1 1 20rem;
+}
+
+.graph-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
+.switch {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--sky-raised);
+  border-radius: 11px;
+}
+
+.switch button {
+  min-width: 2.75rem;
+  height: 2.125rem;
+  padding: 0 0.75rem;
+  color: var(--sky-text);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  font-size: 0.9375rem;
+  transition:
+    color var(--ease),
+    background-color var(--ease);
+}
+
+.switch button:enabled:hover {
+  color: white;
+}
+
+.switch button[aria-pressed="true"] {
+  color: var(--ink);
+  background: white;
+  font-weight: 600;
+}
+
+.graph-controls select {
+  width: auto;
+  max-width: 15rem;
+  height: 2.5rem;
+  color: white;
+  background: var(--sky-raised);
+  border-color: transparent;
+}
+
+.graph-controls select:hover {
+  border-color: var(--sky-text);
+}
+
+.graph-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+
+.key-in::before,
+.key-out::before {
+  content: "";
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.5rem;
+  background: var(--in-dark);
+  border-radius: 3px;
+}
+
+.key-out::before {
+  background: var(--out-dark);
+}
+
+.graph-body {
+  overflow: hidden;
+  transition: opacity var(--ease);
+}
+
+.graph-stale {
+  opacity: 0.55;
+}
+
+.plot {
+  position: relative;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.plot:focus-visible {
+  outline-offset: -3px;
+}
+
+.water {
+  display: block;
+}
+
+.water text {
+  fill: var(--sky-text);
+  font-family: var(--body);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.gauge line {
+  stroke: var(--sky-text);
+  stroke-width: 1.5;
+}
+
+.water-line {
+  fill: none;
+  stroke: #d8fff6;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.water-line-ahead {
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+}
+
+.water-usual {
+  fill: none;
+  stroke: white;
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.water-cursor line {
+  stroke: white;
+  stroke-width: 1;
+}
+
+.water-cursor circle {
+  fill: white;
+  stroke: var(--sky);
+  stroke-width: 2;
+}
+
+.flow-in {
+  fill: var(--in-dark);
+}
+
+.flow-out {
+  fill: var(--out-dark);
+}
+
+.flow-line {
+  stroke: white;
+  stroke-width: 1.5;
+}
+
+.flow-active {
+  fill: var(--sky-raised);
+}
+
+/* The water rises once when it is first drawn, and the buoy settles on it. */
+.water-body {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: rise 700ms var(--curve);
+}
+
+.buoy {
+  transform: rotate(-7deg);
+  animation: settle 1100ms var(--curve);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: scaleY(0.6);
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(-28px) rotate(14deg);
+  }
+}
+
+.details {
+  position: absolute;
+  top: 1.5rem;
+  left: 0;
+  padding: 0.75rem 0.875rem;
+  color: var(--ink);
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  font-size: 0.875rem;
+  pointer-events: none;
+}
+
+.details p {
+  color: var(--text-muted);
+}
+
+.details strong {
+  font-family: var(--display);
+  font-size: 1.375rem;
+  font-weight: 700;
+  font-stretch: 85%;
+}
+
+.details dl {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 0.25rem 1rem;
-  padding: 0.625rem 0;
-  box-shadow: inset 0 1px var(--rule);
+  grid-template-columns: 1fr auto;
+  gap: 0.125rem 0.75rem;
+  margin-top: 0.375rem;
 }
 
-.measure > :first-child,
-.measure > :nth-child(2) {
+.details dd {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.details .key-in::before {
+  height: 3px;
+  margin-bottom: 0.25rem;
+  background: var(--in);
+}
+
+.details .key-out::before {
+  height: 3px;
+  margin-bottom: 0.25rem;
+  background: var(--out);
+}
+
+.graph-message {
+  display: grid;
+  place-content: end start;
+  min-height: 18rem;
+  margin-top: 2rem;
+  padding: 2rem var(--edge);
+  color: var(--ink);
+  background: linear-gradient(var(--in-dark) 3px, #45b3a9 3px 33%, #279391 33% 66%, #19767c 66%);
+}
+
+.graph-message p {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  max-width: 34rem;
+  padding: 1rem 1.25rem;
+  background: white;
+  border-radius: 12px;
+}
+
+.graph-message-loading p {
+  animation: waiting 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes waiting {
+  to {
+    transform: translateY(-6px);
+  }
+}
+
+.graph-notes {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem var(--edge) 1.25rem;
+  color: var(--sky-text);
+  font-size: 0.875rem;
+}
+
+summary {
+  width: fit-content;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentcolor 35%, transparent);
+  text-underline-offset: 0.25em;
+}
+
+summary:hover {
+  text-decoration-color: currentcolor;
+}
+
+table {
+  width: 100%;
+  margin-top: 0.75rem;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* On a very narrow phone the table scrolls by itself, so the page doesn't. */
+.table-details {
+  overflow-x: auto;
+}
+
+.graph-table table {
+  max-width: 44rem;
+  color: white;
+}
+
+th,
+td {
+  padding: 0.5rem 0 0.5rem 0.75rem;
+  border-top: 1px solid var(--rule);
+  text-align: right;
+}
+
+.graph-table :is(th, td) {
+  border-color: var(--sky-rule);
+}
+
+th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+th {
   font-weight: 500;
 }
 
-/* Details with nothing beside them can use the full width. */
-.measure > .hint:last-child:not(.amount) {
-  grid-column: 1 / -1;
+thead th {
+  border: 0;
+  font-weight: 600;
+}
+
+/* Overview */
+
+.pace {
+  position: relative;
+  height: 1.5rem;
+  margin: 1.25rem 0 0.5rem;
+  background: var(--raised);
+  border-radius: 6px;
+}
+
+.pace > span {
+  position: absolute;
+  inset-block: 0;
+}
+
+.pace-spent {
+  left: 0;
+  width: var(--spent);
+  background: var(--lake);
+  border-radius: 6px 0 0 6px;
+}
+
+.pace-range {
+  left: max(var(--low), var(--spent));
+  right: calc(100% - var(--high));
+  background: repeating-linear-gradient(135deg, var(--lake) 0 2px, var(--tint) 2px 7px);
+  border-radius: 0 6px 6px 0;
+}
+
+.pace > .pace-mark {
+  inset-block: -4px;
+  left: var(--expected);
+  width: 4px;
+  margin-left: -2px;
+  background: var(--sun);
+  border-radius: 2px;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.line-item {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.75rem 0;
+}
+
+.line-item-plain {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.tips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 0.5rem 2.5rem;
+}
+
+.tip {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  gap: 0.875rem;
+  padding: 0.875rem 0;
+}
+
+.tip-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin-top: 0.375rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tip-numbers b {
+  font-weight: 650;
+}
+
+.not-enough {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.month-dots {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.month-dot {
+  flex: 1;
+  max-width: 4rem;
+  height: 0.75rem;
+  background: var(--raised);
+  border-radius: 4px;
+}
+
+.month-dot-full {
+  background: var(--lake);
+}
+
+/* Forecast */
+
+.forecast-bars svg {
+  display: block;
+  /* The last month's name can be wider than its column. */
+  overflow: visible;
+}
+
+.forecast-readout {
+  min-height: 1.5rem;
+  color: var(--text-soft);
+}
+
+.grid-line {
+  stroke: var(--rule);
+}
+
+.axis {
+  fill: var(--text-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.month-bar {
+  outline: none;
+}
+
+.month-bar path {
+  transition: opacity var(--ease);
+}
+
+.bar-actual {
+  fill: var(--lake);
+}
+
+.month-bar:hover .bar-actual,
+.month-bar:focus-visible .bar-actual {
+  fill: var(--ink);
+}
+
+.month-bar:focus-visible > rect {
+  stroke: var(--lake);
+  stroke-width: 2;
+}
+
+.month-bar-picked .axis {
+  fill: var(--ink);
+  font-weight: 700;
+}
+
+.hatch-under {
+  fill: var(--tint);
+}
+
+.hatch-over {
+  fill: var(--lake);
+}
+
+.whisker {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.would-be {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.bars-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin-top: 0.5rem;
+}
+
+.swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.swatch::before {
+  content: "";
+  width: 0.875rem;
+  height: 0.875rem;
+  background: var(--lake);
+  border-radius: 3px;
+}
+
+.swatch-predicted::before {
+  background: repeating-linear-gradient(135deg, var(--lake) 0 2px, var(--tint) 2px 5px);
+}
+
+.swatch-would-be::before {
+  height: 2px;
+  background: var(--ink);
+}
+
+.swatch-spent::before {
+  background: #279391;
+}
+
+.swatch-usual::before {
+  width: 1.25rem;
+  height: 0;
+  background: none;
+  border-top: 2px dashed white;
+  border-radius: 0;
+}
+
+/* The same graph on the dark band. */
+.band .forecast-readout {
+  color: var(--sky-text);
+}
+
+.band .grid-line {
+  stroke: var(--sky-rule);
+}
+
+.band .axis {
+  fill: var(--sky-text);
+}
+
+.band .month-bar-picked .axis {
+  fill: white;
+}
+
+.band .bar-actual,
+.band .swatch-actual::before {
+  fill: #279391;
+  background: #279391;
+}
+
+.band .month-bar:is(:hover, :focus-visible) .bar-actual {
+  fill: #45b3a9;
+}
+
+.band .month-bar:focus-visible > rect {
+  stroke: var(--sun);
+}
+
+.band .hatch-under {
+  fill: var(--sky);
+}
+
+.band .hatch-over {
+  fill: #74d3c4;
+}
+
+.band .bar-predicted {
+  stroke: #74d3c4;
+}
+
+.band :is(.whisker, .would-be) {
+  stroke: white;
+}
+
+.band .swatch-predicted::before {
+  background: repeating-linear-gradient(135deg, #74d3c4 0 2px, var(--sky) 2px 5px);
+}
+
+.band .swatch-would-be::before {
+  background: white;
+}
+
+.misses > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem;
+  padding: 0.75rem 0;
+}
+
+.misses > div + div {
+  border-top: 1px solid var(--rule);
+}
+
+.misses {
+  margin-top: 0.5rem;
+}
+
+.misses dd {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Spending */
+
+.category-row {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.125rem 0.875rem;
+  margin: 0 -0.75rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 12px;
+  text-decoration: none;
+  transition: background-color var(--ease);
+}
+
+.category-row:hover {
+  background: var(--raised);
+}
+
+.category-row .category-icon {
+  grid-row: span 2;
+}
+
+.category-row .track {
+  grid-column: 2 / -1;
 }
 
 .track {
   grid-column: 1 / -1;
+  overflow: hidden;
   height: 0.5rem;
-  background: var(--mist);
-  border-radius: 2px;
+  background: var(--raised);
+  border-radius: 4px;
+}
+
+.category-row:hover .track {
+  background: var(--tint);
 }
 
 .track > span {
   display: block;
   height: 100%;
-  background: var(--bar-out);
-  border-radius: 2px;
+  background: var(--lake);
+  border-radius: 0 4px 4px 0;
 }
 
 .track-over > span {
-  background: var(--alert);
+  background: var(--out);
+}
+
+.measure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  padding: 0.75rem 0;
+}
+
+.card > ul:not(.rows, .tips) > li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.measure > :first-child {
+  font-weight: 600;
 }
 
 .measure-actions {
@@ -540,8 +1270,7 @@ a:hover {
   flex-wrap: wrap;
   align-items: end;
   gap: 0.75rem;
-  padding: 1rem 0;
-  box-shadow: inset 0 1px var(--rule);
+  padding: 1rem 0 0;
 }
 
 .budget-form label {
@@ -553,7 +1282,7 @@ a:hover {
 
 .budget-form > p {
   flex: 1 0 100%;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .budget-form .link-button {
@@ -572,7 +1301,7 @@ a:hover {
 
 .trend-key {
   gap: 1.5rem;
-  margin: 0 7rem 0.25rem 15rem;
+  margin: 0 7rem 0.25rem 15.5rem;
 }
 
 .trend-key span:first-child {
@@ -581,34 +1310,31 @@ a:hover {
 
 .trend-row {
   display: grid;
-  grid-template-columns: 9rem 5.5rem minmax(0, 1fr) 6.5rem;
+  grid-template-columns: 9rem 5.5rem minmax(0, 1fr) 6rem;
   align-items: center;
   column-gap: 0.5rem;
-  width: 100%;
+  width: calc(100% + 1.5rem);
   min-height: 2.75rem;
-  padding: 0 0.5rem 0 0;
+  margin: 0 -0.75rem;
+  padding: 0 0.75rem;
   text-align: left;
   background: none;
   border: 0;
-  box-shadow: inset 0 1px var(--rule);
+  border-radius: 10px;
   font-variant-numeric: tabular-nums;
   transition: background-color var(--ease);
 }
 
 .trend-row:hover {
-  background: var(--mist);
+  background: var(--raised);
 }
 
 .trend-row[aria-pressed="true"] {
-  background: var(--glass);
+  background: var(--tint);
 }
 
 .trend-row[aria-pressed="true"] .trend-month {
-  font-weight: 600;
-}
-
-.trend-month {
-  padding-left: 0.5rem;
+  font-weight: 650;
 }
 
 .trend-out,
@@ -626,22 +1352,18 @@ a:hover {
   border-right: 2px solid var(--centre-line);
 }
 
-.trend-row[aria-pressed="true"] .trend-bars > span:first-child {
-  border-color: var(--lake-soft);
-}
-
 .trend-bars > span > span {
   height: 0.75rem;
 }
 
 .trend-bar-out {
   background: var(--bar-out);
-  border-radius: 2px 0 0 2px;
+  border-radius: 4px 0 0 4px;
 }
 
 .trend-bar-in {
   background: var(--bar-in);
-  border-radius: 0 2px 2px 0;
+  border-radius: 0 4px 4px 0;
 }
 
 .trend > .hint {
@@ -651,17 +1373,13 @@ a:hover {
 /* With less room, the bars get their own line under the numbers. */
 @container (max-width: 36rem) {
   .trend-key {
-    margin-inline: 0.5rem;
+    margin-inline: 0;
   }
 
   .trend-row {
     grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 0.375rem 1rem;
-    padding: 0.625rem 0.5rem;
-  }
-
-  .trend-month {
-    padding-left: 0;
+    padding-block: 0.625rem;
   }
 
   .trend-bars {
@@ -670,17 +1388,134 @@ a:hover {
   }
 }
 
-/* The ledger. Every row shares one column grid, and a single centre line runs unbroken
-   behind all of them: money out grows to its left, and money in to its right. */
+/* Transactions */
 
+.home {
+  grid-template-columns: 18rem minmax(0, 1fr);
+  align-items: start;
+}
+
+/* Account buttons have 0.75rem of padding, and everything else is inset to match, so all
+   the text in the sidebar starts on one line. */
+.accounts {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 0.75rem;
+}
+
+.accounts > .connect,
+.bank > :not(.account) {
+  margin-inline: 0.75rem;
+}
+
+.accounts .bank:last-child {
+  padding-bottom: 0.5rem;
+}
+
+.account {
+  display: grid;
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.625rem 0.75rem;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 10px;
+  transition: background-color var(--ease);
+}
+
+.bank .hint + .account {
+  margin-top: 0.5rem;
+}
+
+.account:hover {
+  background: var(--raised);
+}
+
+.account[aria-pressed="true"] {
+  background: var(--tint);
+}
+
+.account-all {
+  margin-top: 0;
+  font-weight: 600;
+}
+
+.account-mask {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.account-balance {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bank-actions {
+  display: flex;
+  gap: 1rem;
+  padding-top: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.ledger-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.ledger-head h2 {
+  margin-right: auto;
+}
+
+.ledger-head input {
+  max-width: 16rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  background: var(--tint);
+  border: 0;
+  border-radius: 8px;
+  transition: background-color var(--ease);
+}
+
+.chip:hover {
+  background: #bfdfd8;
+}
+
+.ledger-empty {
+  padding: 0.5rem 0;
+}
+
+.ledger > .button {
+  margin-top: 1.5rem;
+}
+
+/* Every row shares one column grid, and a single centre line runs unbroken behind all of them:
+   money out grows to its left, and money in to its right. */
 .ledger-frame {
   container-type: inline-size;
 }
 
 .ledger-lines {
-  --bars: clamp(8rem, 32cqw, 24rem);
-  --amount: 7rem;
-  --gap: 1rem;
+  --bars: clamp(8rem, 30cqw, 20rem);
+  --amount: 6.5rem;
+  --gap: 0.875rem;
 
   position: relative;
 }
@@ -691,25 +1526,25 @@ a:hover {
   inset-block: 0;
   right: calc(var(--amount) + var(--gap) + var(--bars) / 2 - 1px);
   width: 2px;
-  background: var(--centre-line);
+  background: var(--tint);
 }
 
 .ledger-key,
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--bars) var(--amount);
+  grid-template-columns: 2.25rem minmax(0, 1fr) var(--bars) var(--amount);
   column-gap: var(--gap);
 }
 
 .ledger-key {
-  color: var(--text-soft);
+  color: var(--text-muted);
   font-size: 0.875rem;
   line-height: 1.25rem;
 }
 
 .ledger-key p {
   display: grid;
-  grid-column: 2;
+  grid-column: 3;
   grid-template-columns: 1fr 1fr;
   gap: 1.5rem;
 }
@@ -724,6 +1559,9 @@ a:hover {
 
 .ledger-day h2 {
   padding-bottom: 0.25rem;
+  font-family: var(--body);
+  font-size: 0.9375rem;
+  font-stretch: 100%;
 }
 
 /* The rule is a shadow so that it adds nothing to the row height. */
@@ -735,17 +1573,70 @@ a:hover {
 
 .row-name {
   overflow-wrap: anywhere;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .tag {
   margin-left: 0.5rem;
-  padding: 0 0.375rem;
+  padding: 0.0625rem 0.375rem;
   color: var(--text-soft);
-  border: 1px solid var(--rule);
-  border-radius: 4px;
+  background: var(--raised);
+  border-radius: 5px;
   font-size: 0.75rem;
-  font-weight: 400;
+  font-weight: 500;
+}
+
+.category-button {
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.25em;
+}
+
+.category-button:hover {
+  color: var(--ink);
+}
+
+.category-form {
+  display: grid;
+  grid-column: 2 / -1;
+  gap: 0.75rem;
+  max-width: 24rem;
+  margin: 0.5rem 0;
+  padding: 1rem;
+  background: var(--raised);
+  border-radius: 12px;
+  /* Covers the centre line. */
+  position: relative;
+}
+
+.category-form label:not(.check) {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.check {
+  display: flex;
+  align-items: start;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.check input {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0.0625rem 0 0;
+  accent-color: var(--lake);
+}
+
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
 }
 
 .bar {
@@ -763,18 +1654,18 @@ a:hover {
 .bar-out::after {
   right: 50%;
   background: var(--bar-out);
-  border-radius: 2px 0 0 2px;
+  border-radius: 4px 0 0 4px;
 }
 
 .bar-in::after {
   left: 50%;
   background: var(--bar-in);
-  border-radius: 0 2px 2px 0;
+  border-radius: 0 4px 4px 0;
 }
 
 .row-amount {
   text-align: right;
-  font-weight: 500;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -799,22 +1690,22 @@ a:hover {
   }
 
   .row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: 2.25rem minmax(0, 1fr) auto;
     row-gap: 0.5rem;
     padding-bottom: 0.75rem;
-    box-shadow: none;
   }
 
   .bar {
     grid-row: 2;
-    grid-column: 1 / -1;
+    grid-column: 2 / -1;
     height: 4px;
-    background: var(--rule);
+    background: var(--raised);
+    border-radius: 2px;
   }
 
   .bar::after {
     width: var(--bar);
-    border-radius: 0;
+    border-radius: 2px;
   }
 
   .bar-out::after {
@@ -826,36 +1717,223 @@ a:hover {
     right: 0;
     left: auto;
   }
+
+  .category-form {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
 }
 
-@media (max-width: 56rem) {
+/* Sign up, log in and the first bank */
+
+.auth {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  min-height: 100dvh;
+  background: var(--card);
+}
+
+.auth-intro {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2rem, 7vh, 5rem);
+  min-width: 0;
+  padding: 2rem 0 0;
+  color: white;
+  background: var(--sky);
+}
+
+.auth-intro > :not(.water-preview) {
+  padding-inline: clamp(1.25rem, 4vw, 4rem);
+}
+
+.auth-pitch {
+  max-width: 11ch;
+  font-size: clamp(2.75rem, 6.6vw, 6.25rem);
+  font-weight: 750;
+  font-stretch: 78%;
+  letter-spacing: -0.025em;
+  line-height: 0.95;
+}
+
+.auth-intro .on-dark {
+  max-width: 34rem;
+  margin-top: 1rem;
+  font-size: 1.125rem;
+}
+
+.water-preview {
+  position: relative;
+  margin-top: auto;
+}
+
+.water-preview .on-dark {
+  position: absolute;
+  top: 0;
+  left: 5rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.auth-form {
+  display: grid;
+  align-content: center;
+  gap: 1rem;
+  width: 100%;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+.auth-form h1 {
+  margin-bottom: 0.5rem;
+  font-size: 2.25rem;
+  font-weight: 700;
+  font-stretch: 85%;
+  line-height: 2.5rem;
+}
+
+.auth-form label {
+  display: grid;
+  gap: 0.375rem;
+  font-weight: 600;
+}
+
+.auth-form label input {
+  font-weight: 400;
+}
+
+.auth-form .button-secondary {
+  margin-top: 1rem;
+}
+
+.auth-form .button-secondary + .hint {
+  margin-top: -0.5rem;
+  text-align: center;
+}
+
+/* The password rule belongs to the field above it. */
+.auth-form label + .hint {
+  margin-top: -0.5rem;
+}
+
+.welcome {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: center;
+  gap: clamp(2rem, 6vw, 5rem);
+  min-height: calc(100dvh - 4.5rem);
+  padding: 3rem var(--edge);
+}
+
+.welcome-text {
+  display: grid;
+  justify-items: start;
+  gap: 1.25rem;
+}
+
+.welcome h1 {
+  font-size: clamp(2.25rem, 4.6vw, 4rem);
+  font-weight: 750;
+  font-stretch: 80%;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.connect {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+}
+
+/* Smaller screens */
+
+@media (max-width: 64rem) {
+  .overview,
+  .spending,
+  .forecast,
+  .band-split,
+  .home,
+  .welcome {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .welcome {
+    align-content: start;
+  }
+
+  .top-bar-email {
+    display: none;
+  }
+
+  .log-out {
+    margin-left: auto;
+  }
+
+  .top-bar {
+    gap: 0.5rem;
+  }
+
+  .top-bar nav a {
+    padding: 0 0.75rem;
+  }
+}
+
+@media (max-width: 48rem) {
   .auth {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
   }
 
   .auth-intro {
-    gap: 2rem;
-    padding-bottom: 2rem;
+    gap: 1.25rem;
+    padding-top: 1.25rem;
   }
 
-  /* The form matters more than the preview when they can't sit side by side. */
-  .auth-intro .preview {
+  .auth-intro .on-dark {
+    margin-top: 0.75rem;
+    font-size: 1rem;
+  }
+
+  .auth-pitch {
+    max-width: none;
+  }
+
+  .water-preview .on-dark {
     display: none;
   }
 
   .auth-form {
     align-content: start;
+    max-width: 34rem;
+    padding-inline: var(--edge);
   }
 
-  .welcome {
-    grid-template-columns: minmax(0, 1fr);
-    align-content: start;
+  /* The pages move to the bottom of the screen, where a thumb can reach them. */
+  .top-bar nav {
+    position: fixed;
+    z-index: 1;
+    inset: auto 0 0;
+    justify-content: space-around;
+    gap: 0;
+    margin: 0;
+    padding: 0.375rem 0.5rem calc(0.375rem + env(safe-area-inset-bottom));
+    background: var(--sky);
+    border-top: 1px solid var(--sky-rule);
   }
 
-  .home,
-  .dashboard-columns {
-    grid-template-columns: minmax(0, 1fr);
+  .top-bar nav a {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.125rem;
+    height: 3.25rem;
+    padding: 0;
+    font-size: 0.75rem;
+  }
+
+  .page {
+    padding-bottom: 7rem;
   }
 }
 
@@ -864,51 +1942,85 @@ a:hover {
     --edge: 1.25rem;
   }
 
-  .auth-intro,
-  .ledger {
-    padding-inline: var(--edge);
+  .top-bar {
+    height: 3.75rem;
+  }
+
+  .card {
+    padding: 1.25rem;
+    border-radius: 16px;
+  }
+
+  .page {
+    gap: 0.75rem;
+    padding-inline: 0.75rem;
+  }
+
+  .stack,
+  .overview,
+  .spending,
+  .forecast {
+    gap: 0.75rem;
+  }
+
+  .accounts {
+    padding: 0.5rem;
+  }
+
+  .band-head {
+    justify-content: space-between;
+  }
+
+  .graph-controls,
+  .switch {
+    width: 100%;
+  }
+
+  .switch button {
+    flex: 1;
+    min-width: 0;
+    height: 2.5rem;
+    padding: 0;
+  }
+
+  .graph-controls select {
+    width: 100%;
+    max-width: none;
+    height: 2.75rem;
+  }
+
+  .figures {
+    gap: 0.75rem 1.5rem;
+  }
+
+  .figures dd {
+    font-size: 1.5rem;
+  }
+
+  .band .figure-main {
+    flex-basis: 100%;
   }
 
   .ledger-head input {
     max-width: none;
   }
 
-  .figures {
-    display: grid;
-    grid-template-columns: repeat(3, auto);
-    justify-content: space-between;
-    gap: 0.75rem;
+  .ledger-head .button {
+    width: 100%;
   }
 
-  .figures dd {
-    font-size: 1.375rem;
-  }
-
-  /* The page links move to their own line, and the email makes room. */
-  .top-bar {
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0 1.25rem;
-    height: auto;
-    padding-block: 0.5rem;
-  }
-
-  .top-bar nav {
-    order: 1;
-    flex-basis: 100%;
-  }
-
-  .top-bar nav a {
-    padding: 0.5rem 0;
-  }
-
-  .top-bar-email {
-    display: none;
+  .water-date,
+  .axis {
+    font-size: 0.75rem;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
     transition: none !important;
   }
 }

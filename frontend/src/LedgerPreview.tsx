@@ -31,6 +31,7 @@ export function LedgerPreview() {
       amount,
       currency: "USD",
       category,
+      bank_category: category,
       pending: false,
     }),
   );

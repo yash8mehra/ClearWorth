@@ -1,8 +1,13 @@
 # ClearWorth
 
-A personal finance website. Sign up, connect a bank through [Plaid](https://plaid.com/docs/sandbox/), and see the transactions from all your accounts in one place. The dashboard shows spending by category, income against spending for each month, budgets, and the bills and subscriptions it found.
+A personal finance website. Sign up, connect a bank through [Plaid](https://plaid.com/docs/sandbox/), and see the transactions from all your accounts in one place.
 
-Forecasts and a public demo are planned next.
+- **Overview:** your balance on every day as the level of a lake, with ranges, one account at a time, and the next 30 days predicted. Below it are the money left until payday, the bills on their way, and things worth a look, such as a price rise.
+- **Spending:** this month against your usual one, spending by category, budgets, and the bills and subscriptions it found.
+- **Forecast:** spending in the next 3 months with a likely range, and how close the same prediction was in past months.
+- **Transactions:** search, filter, fix a category for one charge or a whole merchant, and download a CSV.
+
+"Try a demo account" on the log in page opens a private account with two years of made-up transactions. It is deleted within about a day.
 
 ## Run it
 
@@ -20,7 +25,7 @@ You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and P
    docker compose up --build
    ```
 
-3. Open <http://localhost:8080>, create an account and connect the demo bank.
+3. Open <http://localhost:8080>, and choose "Try a demo account", or create an account and connect the demo bank.
 
 ### Use Plaid's test banks
 
@@ -33,6 +38,18 @@ ClearWorth only talks to Plaid's sandbox, so it can't reach a real bank account.
 
 ## How it works
 
+```mermaid
+flowchart LR
+  browser["Browser<br>React"] --> web["nginx<br>website and /api proxy"]
+  web --> api["FastAPI"]
+  api --> db[("Postgres<br>row-level security")]
+  api -- "queues a sync" --> redis[("Redis")]
+  scheduler["Scheduler<br>every 6 hours"] --> redis
+  redis --> worker["RQ worker"]
+  worker --> bank["Plaid sandbox<br>or the demo bank"]
+  worker --> db
+```
+
 | Part | Built with |
 | --- | --- |
 | Website | React, TypeScript, Vite, served by nginx |
@@ -42,9 +59,19 @@ ClearWorth only talks to Plaid's sandbox, so it can't reach a real bank account.
 
 **Syncing.** Connecting a bank puts a job on the Redis queue, and a worker copies the transactions into Postgres. The scheduler queues another sync every six hours. Each sync saves its place with Plaid's cursor, so it only asks for what changed. Running the same sync twice changes nothing, temporary failures are retried, and if two syncs overlap the later one drops its result.
 
-**Dashboard numbers.** Totals are worked out from the saved transactions on every request, so they always match them. A refund lowers spending in its category instead of counting as income. Transfers, cash withdrawals and credit card payments are left out, because counting them would count the same money twice, and the dashboard says how much was left out. Different currencies are never added together.
+**Numbers.** Totals are worked out from the saved transactions on every request, so they always match them. A refund lowers spending in its category instead of counting as income. Cash and check deposits count as income. Transfers, cash withdrawals and credit card payments are left out, because counting them would count the same money twice, and the Spending page says how much was left out. Different currencies are never added together.
 
-**Recurring bills.** Charges from one company count as recurring when they arrive weekly, every two weeks, monthly or every three months, and the price stays close to the one before. A monthly bill needs three charges. One that stops arriving drops off the list.
+**Recurring bills.** Charges from one company count as recurring when they arrive weekly, every two weeks, monthly or every three months. Only the latest unbroken run of charges matters, so a paused subscription comes back. A monthly bill needs three charges, or more when the price swings or the company also has charges that don't fit. One that stops arriving drops off the list.
+
+**Past balances.** Banks only report today's balance. Each earlier day is worked out by undoing the transactions after it. When an account's transactions can't add up to its balance, the graph leaves it out and names it rather than drawing a wrong line.
+
+**Predictions.** A month's spending is predicted as the known bills on the dates they are due, plus the average of everything else over the last 6 full months. The same method is then run on up to 12 past months, using only what was known at the time. The range shown is as wide as 8 in 10 of those predictions missed by, and the Forecast page lists every one. It needs 7 full months of history, and says how many are missing until then. With fewer than 5 past months to test on, the range is the largest miss instead.
+
+**Until payday.** Checking, minus the bills due from it before the next payday. A credit card that is regularly paid from checking counts too, as if what is owed on it now is paid in full on the usual date, because the bank doesn't say how much will be paid. Without a regular payment nothing is guessed, and the page says what is owed instead.
+
+Across 12 simulated demo accounts with 12 months each, next month's spending was off by 8.6% on average (6.6 to 10.5% for one account). A plain 6-month average does about as well (8.4%), and repeating last month does worse (11.1%). What the bills add is the date each one is due. The ranges held 77% of the months, against the 80% they aim for. Made-up data is more regular than real spending, so expect a wider miss on a real account.
+
+**Fixing a category.** A correction is kept apart from the bank's own category, so a later sync never undoes it. When a pending charge posts, the bank replaces it with a new one, and the correction moves along if the bank says which charge it replaced. Choosing a category for the whole merchant also applies it to new charges, but leaves single corrections alone.
 
 **Keeping users apart.** Every query filters by user, and Postgres row-level security enforces it again. User requests run as a restricted database role that can only see rows belonging to that user, so a query with a missing filter returns nothing rather than someone else's data.
 
