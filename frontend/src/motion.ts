@@ -36,7 +36,8 @@ export function useScrollProgress(ref: RefObject<HTMLElement | null>): number {
       progress: 1,
       ease: "none",
       onUpdate: () => setProgress(state.progress),
-      scrollTrigger: { trigger: ref.current, start: "top 80%", end: "center 50%", scrub: 0.5 },
+      // "clamp" ends it at the bottom of the page, if the middle of the screen is out of reach.
+      scrollTrigger: { trigger: ref.current, start: "top 80%", end: "clamp(center 50%)", scrub: 0.5 },
     });
     return () => {
       tween.scrollTrigger?.kill();

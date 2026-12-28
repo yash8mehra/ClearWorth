@@ -230,23 +230,19 @@ export function Depths() {
         heading="This week: what's yours until payday"
         text={
           <p>
-            ClearWorth finds your bills in your transactions and takes off the ones that are due
-            before you're paid again. What stays is what you can spend.
+            ClearWorth finds your bills and takes off the ones due before payday. What's left is
+            yours to spend.
           </p>
         }
         draw={(progress) => <Payday progress={progress} />}
       />
       <Depth
-        heading="Three months: a forecast that shows its misses"
+        heading="Three months: what you'll likely spend"
         text={
-          <>
-            <p>
-              Bills go on the day they're due, and the rest is your six-month average. The same
-              method then runs on your past months, so you see how often it was right before you
-              trust it.
-            </p>
-            <p>On 12 simulated accounts, next month's spending was off by 8.6% on average.</p>
-          </>
+          <p>
+            Each month gets a predicted range. Past months show what you really spent, so you can see
+            how often it was right.
+          </p>
         }
         draw={(progress) => <Misses progress={progress} />}
       />
@@ -254,10 +250,8 @@ export function Depths() {
         heading="Five years: try a decision before you make it"
         text={
           <p>
-            Say you buy a {dollars(CAR.price)} car with {dollars(CAR.down)} down, at {CAR.apr}% over{" "}
-            {CAR.months / 12} years. That is {money(PAYMENT, "USD")} a month, plus{" "}
-            {dollars(CAR.running)} to run it. See both futures side by side, or do the same for a new
-            job.
+            Should you buy that {dollars(CAR.price)} car? See your savings with it and without it,
+            side by side.
           </p>
         }
         draw={(progress) => <TwoPaths progress={progress} />}

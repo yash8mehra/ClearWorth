@@ -9,7 +9,7 @@ export function useDemo() {
     mutationFn: api.tryDemo,
     onSuccess: (user) => {
       queryClient.setQueryData(["me"], user);
-      // The button can be at the bottom of a long page.
+      // The visitor can have scrolled down before pressing the button.
       window.scrollTo(0, 0);
     },
   });

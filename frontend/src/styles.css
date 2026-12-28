@@ -2135,6 +2135,27 @@ a.wordmark {
   padding: 0.5rem 0;
 }
 
+.top-bar-signup {
+  padding: 0.5rem 1rem;
+  font-weight: 650;
+  text-decoration: none;
+  border: 1.5px solid var(--sky-text);
+  border-radius: 10px;
+}
+
+.top-bar-signup:hover {
+  color: var(--sky);
+  background: white;
+  border-color: white;
+}
+
+/* Log in and Sign up stay in reach all the way down the long page. */
+.top-bar:has(~ .landing) {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+}
+
 .legal {
   width: 100%;
   max-width: calc(44rem + 2 * 1.25rem);
@@ -2245,6 +2266,11 @@ a.wordmark {
   max-width: 30rem;
   color: var(--sky-text);
   font-size: 1.125rem;
+}
+
+.landing-pitch .hint {
+  margin-top: -0.5rem;
+  font-size: 0.875rem;
 }
 
 .lake-controls {
@@ -2406,8 +2432,8 @@ a.wordmark {
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   align-items: center;
   gap: 2rem 5rem;
-  min-height: 92svh;
-  padding: 5rem var(--edge) 5rem calc(var(--gauge) + 3.5rem);
+  min-height: 76svh;
+  padding: 4rem var(--edge) 4rem calc(var(--gauge) + 3.5rem);
 }
 
 .sounding + .depth {
@@ -2422,8 +2448,7 @@ a.wordmark {
   background: #083843;
 }
 
-.depth h2,
-.lake-floor h2 {
+.depth h2 {
   font-size: clamp(2rem, 3.6vw, 3rem);
   font-weight: 700;
   font-stretch: 82%;
@@ -2528,22 +2553,6 @@ a.wordmark {
 
 .depth-key .key-water {
   background: #279391;
-}
-
-.lake-floor {
-  display: grid;
-  align-content: center;
-  justify-items: start;
-  gap: 1rem;
-  min-height: 70svh;
-  padding: 5rem var(--edge) 5rem calc(var(--gauge) + 3.5rem);
-  background: var(--sky);
-}
-
-.lake-floor p {
-  max-width: 34rem;
-  color: var(--sky-text);
-  font-size: 1.125rem;
 }
 
 .landing ~ .site-footer {
@@ -2723,10 +2732,6 @@ a.wordmark {
     align-content: center;
     padding-left: calc(var(--gauge) + 1.5rem);
   }
-
-  .lake-floor {
-    padding-left: calc(var(--gauge) + 1.5rem);
-  }
 }
 
 @media (max-width: 40rem) {
@@ -2744,8 +2749,7 @@ a.wordmark {
 
   .landing-pitch p,
   .lake-outcome,
-  .depth-text p,
-  .lake-floor p {
+  .depth-text p {
     font-size: 1rem;
   }
 

@@ -769,6 +769,8 @@ it("lets a visitor play with the lake, and then opens the demo", async () => {
   const user = open("/");
   const buoy = await screen.findByRole("slider", { name: "Day to look at" });
   expect(buoy).toHaveAttribute("aria-valuetext", "Today, $2,400");
+  expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login");
+  expect(screen.getByRole("link", { name: "Sign up" })).toHaveAttribute("href", "/signup");
   buoy.focus();
   await user.keyboard("{ArrowRight}");
   expect(buoy).toHaveAttribute("aria-valuenow", "1");
@@ -777,7 +779,7 @@ it("lets a visitor play with the lake, and then opens the demo", async () => {
   fireEvent.change(screen.getByRole("slider", { name: /^Each paycheck/ }), { target: { value: 0 } });
   expect(screen.getByText(/^The lake runs dry on Feb 1/)).toBeVisible();
 
-  await user.click(screen.getAllByRole("button", { name: "Try a demo account" })[0]!);
+  await user.click(screen.getByRole("button", { name: "Try a demo account" }));
   expect(await screen.findByText("Demo account")).toBeVisible();
 });
 

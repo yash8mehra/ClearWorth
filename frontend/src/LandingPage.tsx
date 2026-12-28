@@ -1,5 +1,3 @@
-import { Link } from "react-router";
-
 import { Depths } from "./Depths";
 import { useSmoothScroll } from "./motion";
 import { PlayLake } from "./PlayLake";
@@ -10,18 +8,6 @@ import { useDemo } from "./useDemo";
 export function LandingPage() {
   useSmoothScroll();
   const demo = useDemo();
-  const tryDemo = (
-    <>
-      <button className="button" disabled={demo.isPending} onClick={() => demo.mutate()}>
-        Try a demo account
-      </button>
-      {demo.error && (
-        <p className="error" role="alert">
-          {demo.error.message}
-        </p>
-      )}
-    </>
-  );
 
   return (
     <PublicPage loggedIn={false}>
@@ -31,10 +17,18 @@ export function LandingPage() {
           <div className="landing-pitch">
             <h1>See how deep your money runs</h1>
             <p>
-              This lake is your bank balance for the next six months. Set your numbers, then drag
-              the buoy to any day.
+              ClearWorth shows what you can spend before payday, and where your balance is heading.
+              Move the sliders to see your next six months.
             </p>
-            {tryDemo}
+            <button className="button" disabled={demo.isPending} onClick={() => demo.mutate()}>
+              Try a demo account
+            </button>
+            <p className="hint">Made-up money, no sign-up.</p>
+            {demo.error && (
+              <p className="error" role="alert">
+                {demo.error.message}
+              </p>
+            )}
           </div>
           <PlayLake />
         </div>
@@ -45,17 +39,6 @@ export function LandingPage() {
             </svg>
           </div>
           <Depths />
-          <section className="lake-floor">
-            <h2>Look around with made-up money</h2>
-            <p>
-              The demo opens a private account with two years of transactions. There's no sign-up, and
-              it's deleted after about a day.
-            </p>
-            {tryDemo}
-            <p>
-              Or <Link to="/signup">create your own account</Link>.
-            </p>
-          </section>
         </div>
       </main>
     </PublicPage>

@@ -10,9 +10,20 @@ export function PublicPage({ loggedIn, children }: { loggedIn: boolean; children
     <>
       <header className="top-bar">
         <Logo />
-        <Link className="top-bar-action" to={loggedIn ? "/" : "/login"}>
-          {loggedIn ? "Back to your overview" : "Log in"}
-        </Link>
+        {loggedIn ? (
+          <Link className="top-bar-action" to="/">
+            Back to your overview
+          </Link>
+        ) : (
+          <>
+            <Link className="top-bar-action" to="/login">
+              Log in
+            </Link>
+            <Link className="top-bar-signup" to="/signup">
+              Sign up
+            </Link>
+          </>
+        )}
       </header>
       {children}
       <Footer loggedIn={loggedIn} />

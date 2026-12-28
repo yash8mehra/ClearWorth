@@ -4,8 +4,7 @@ import { newEmail, PASSWORD, region, signUp, signUpWithBank } from "./helpers";
 
 test("a new visitor signs up, connects the bank and sees transactions", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Log in" }).click();
-  await page.getByRole("link", { name: "Create an account" }).click();
+  await page.getByRole("link", { name: "Sign up" }).click();
   await page.getByLabel("Email").fill(newEmail());
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
