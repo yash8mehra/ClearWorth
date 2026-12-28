@@ -1,6 +1,10 @@
 import { isoDate, lastDayOf } from "./format";
 
-export type User = { email: string };
+export type User = {
+  email: string;
+  /** Null when this copy can't send email, so there is nothing to verify. */
+  email_verified: boolean | null;
+};
 
 export type Purpose = "personal" | "business";
 
@@ -448,11 +452,20 @@ export const api = {
 
   /** Null when nobody is logged in. */
   me: () => request<User | null>("GET", "/auth/me"),
+  /** Null when the account still has to be finished from an email. */
   signUp: (email: string, password: string) =>
-    request<User>("POST", "/auth/signup", { email, password }),
+    request<User | null>("POST", "/auth/signup", { email, password }),
   logIn: (email: string, password: string) =>
     request<User>("POST", "/auth/login", { email, password }),
   logOut: () => request<void>("POST", "/auth/logout"),
+  /** Finishes a sign-up or verifies an address, with the token from an email. */
+  confirmEmail: (token: string) => request<void>("POST", "/auth/confirm", { token }),
+  forgotPassword: (email: string) => request<void>("POST", "/auth/forgot", { email }),
+  resetPassword: (token: string, password: string) =>
+    request<void>("POST", "/auth/reset", { token, password }),
+  changePassword: (current_password: string, new_password: string) =>
+    request<void>("POST", "/account/password", { current_password, new_password }),
+  verifyEmail: () => request<void>("POST", "/account/verify-email"),
   deleteAccount: (password: string) => request<void>("POST", "/account/delete", { password }),
 
   connections: () => request<Connections>("GET", "/connections"),

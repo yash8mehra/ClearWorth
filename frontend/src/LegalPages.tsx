@@ -27,7 +27,8 @@ export function PrivacyPage() {
       <ul>
         <li>
           <strong>Your account:</strong> your email address, and a hash of your password. The
-          password itself can't be read back from it.
+          password itself can't be read back from it. If you sign up and never open the link we
+          email you, both are deleted within about a day.
         </li>
         <li>
           <strong>Your bank data:</strong> account names, types, last digits and balances, and your

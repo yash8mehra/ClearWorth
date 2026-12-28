@@ -259,8 +259,9 @@ function fakeApi({
   toCheck = { matches: [], unpaired: [], same_accounts: [] } as ToCheck,
   balanceReport = balances,
   imported = {} as Partial<ImportResult>,
+  emailVerified = null as boolean | null,
 } = {}) {
-  let user = loggedIn ? { email: "ana@example.com" } : null;
+  let user = loggedIn ? { email: "ana@example.com", email_verified: emailVerified } : null;
   const bank: Connection = {
     id: "bank",
     institution_name: "Sample Bank",
@@ -295,8 +296,28 @@ function fakeApi({
       case "POST /api/auth/login":
         return reply(401, { detail: "That email and password don't match." });
       case "POST /api/auth/signup":
-        user = { email: JSON.parse(String(init.body)).email };
+        // Null stands for a copy that sends no email, where signing up also logs in.
+        if (emailVerified !== null) return reply(202, null);
+        user = { email: JSON.parse(String(init.body)).email, email_verified: null };
         return reply(201, user);
+      case "POST /api/auth/confirm":
+      case "POST /api/auth/reset": {
+        const body = JSON.parse(String(init.body));
+        bodies.push(body);
+        if (body.token !== "good") return reply(400, { detail: "This link has run out." });
+        if (path.endsWith("reset")) user = null;
+        else if (user) user = { ...user, email_verified: true };
+        return reply(204);
+      }
+      case "POST /api/auth/forgot":
+      case "POST /api/account/verify-email":
+        return reply(202, null);
+      case "POST /api/account/password": {
+        const body = JSON.parse(String(init.body));
+        return body.current_password === "correct horse battery"
+          ? reply(204)
+          : reply(403, { detail: "Your current password isn't right. Nothing was changed." });
+      }
       case "POST /api/account/delete": {
         const { password } = JSON.parse(String(init.body));
         if (password !== "correct horse battery") {
@@ -1074,4 +1095,87 @@ it("asks about dates that fit both ways", async () => {
   expect(box).not.toBeChecked();
   await user.click(box);
   expect(await screen.findByLabelText(/start with the day/)).toBeChecked();
+});
+
+it("asks a new visitor to open the email when this copy sends one", async () => {
+  fakeApi({ emailVerified: false });
+  const user = open("/signup");
+  await user.type(await screen.findByLabelText("Email"), "ana@example.com");
+  await user.type(screen.getByLabelText("Password"), "correct horse battery");
+  await user.click(screen.getByRole("button", { name: "Create account" }));
+  expect(await screen.findByRole("heading", { name: "Check your email" })).toBeVisible();
+  expect(screen.getByText("ana@example.com")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "try again" }));
+  expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled();
+});
+
+it("confirms an email only when asked to, then leads to the log in page", async () => {
+  const calls = fakeApi({ emailVerified: false });
+  const user = open("/confirm#good");
+  const button = await screen.findByRole("button", { name: "Confirm" });
+  expect(calls).not.toContain("POST /api/auth/confirm");
+  await user.click(button);
+  expect(await screen.findByText("Your email is confirmed. Now log in.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
+});
+
+it("says when a link has run out or was cut off", async () => {
+  fakeApi();
+  const user = open("/confirm#old");
+  await user.click(await screen.findByRole("button", { name: "Confirm" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("This link has run out.");
+  cleanup();
+  open("/reset");
+  expect(await screen.findByRole("heading", { name: "This link isn't complete" })).toBeVisible();
+});
+
+it("gets a forgotten password replaced", async () => {
+  fakeApi({ loggedIn: true });
+  const user = open("/forgot");
+  await user.type(await screen.findByLabelText("Email"), "ana@example.com");
+  await user.click(screen.getByRole("button", { name: "Email me a link" }));
+  // It doesn't say whether there is an account.
+  expect(await screen.findByText(/has an account, we sent it a link/)).toHaveTextContent(/^If /);
+  cleanup();
+
+  const next = open("/reset#good");
+  await next.type(await screen.findByLabelText("New password"), "a whole new password");
+  await next.click(screen.getByRole("button", { name: "Save password" }));
+  expect(await screen.findByText(/Log in with the new one/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
+});
+
+it("changes the password, and keeps what was typed when the old one is wrong", async () => {
+  fakeApi({ loggedIn: true });
+  const user = open("/account");
+  const current = await screen.findByLabelText("Current password");
+  await user.type(current, "wrong");
+  await user.type(screen.getByLabelText("New password"), "a whole new password");
+  await user.click(screen.getByRole("button", { name: "Change password" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Nothing was changed.");
+  expect(screen.getByLabelText("New password")).toHaveValue("a whole new password");
+  await user.clear(current);
+  await user.type(current, "correct horse battery");
+  await user.click(screen.getByRole("button", { name: "Change password" }));
+  expect(await screen.findByText("Your password was changed.")).toBeVisible();
+  expect(current).toHaveValue("");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("only brings up verifying when this copy can send email", async () => {
+  fakeApi({ loggedIn: true });
+  open("/account");
+  await screen.findByLabelText("Current password");
+  expect(screen.queryByText(/verified/)).toBeNull();
+  cleanup();
+
+  fakeApi({ loggedIn: true, emailVerified: false });
+  const user = open("/account");
+  await user.click(await screen.findByRole("button", { name: "Email me a link" }));
+  expect(await screen.findByText(/We sent you a link/)).toBeVisible();
+  cleanup();
+
+  fakeApi({ loggedIn: true, emailVerified: true });
+  open("/account");
+  expect(await screen.findByText("This email is verified.")).toBeVisible();
 });

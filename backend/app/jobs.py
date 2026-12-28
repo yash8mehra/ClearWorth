@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from app.bank import PLAID, BankError
 from app.db import system_session
+from app.links import forget_old_links, send_link
 from app.models import BankConnection
 from app.queue import enqueue_sync
 from app.sync import set_status, sync_connection
@@ -50,6 +51,15 @@ def _mark_failed_if_last_try(connection_id: uuid.UUID) -> None:
     job = get_current_job()
     if job is None or not job.retries_left:
         set_status(connection_id, "error")
+
+
+def send_link_job(link_id: str) -> None:
+    # A failure is raised again, so that the queue retries it.
+    send_link(uuid.UUID(link_id))
+
+
+def forget_old_links_job() -> None:
+    forget_old_links()
 
 
 def sync_all_job() -> None:

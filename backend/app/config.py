@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings
@@ -26,12 +27,37 @@ class Settings(BaseSettings):
     # For real banks. The sandbox has a secret of its own, which isn't used.
     plaid_production_secret: SecretStr = SecretStr("")
 
+    # The address people open the site at. Links in emails start with it.
+    site_url: str = "http://localhost:8080"
+
+    # Any email service that offers SMTP. Without a host no email is sent, and signing up works
+    # without one.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_security: Literal["starttls", "tls", "none"] = "starttls"
+    smtp_username: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    # Such as "ClearWorth <hello@clearworth.example>".
+    mail_from: str = ""
+
+    @model_validator(mode="after")
+    def check_email(self) -> "Settings":
+        if self.smtp_host and not self.mail_from:
+            raise ValueError("SMTP_HOST also needs MAIL_FROM.")
+        if self.smtp_username and self.smtp_security == "none":
+            raise ValueError("SMTP_SECURITY=none would send SMTP_PASSWORD without encryption.")
+        return self
+
     @model_validator(mode="after")
     def check_plaid_keys(self) -> "Settings":
         # A client ID alone is fine, because it is the same for Plaid's sandbox.
         if self.plaid_production_secret.get_secret_value() and not self.plaid_client_id:
             raise ValueError("PLAID_PRODUCTION_SECRET also needs PLAID_CLIENT_ID.")
         return self
+
+    @property
+    def can_send_email(self) -> bool:
+        return bool(self.smtp_host)
 
     @property
     def can_connect_banks(self) -> bool:

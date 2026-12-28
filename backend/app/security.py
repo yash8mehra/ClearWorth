@@ -29,14 +29,20 @@ def verify_password(password_hash: str | None, password: str) -> bool:
     return password_hash is not None
 
 
+def new_token() -> tuple[str, bytes]:
+    """Return a secret to hand out, and the hash of it to store."""
+    token = secrets.token_urlsafe(32)
+    return token, hash_token(token)
+
+
 def new_session_token() -> tuple[str, bytes, dt.datetime]:
     """Return the cookie value, the hash to store, and the expiry time."""
-    token = secrets.token_urlsafe(32)
+    token, token_hash = new_token()
     expires_at = dt.datetime.now(dt.UTC) + dt.timedelta(days=get_settings().session_days)
-    return token, hash_session_token(token), expires_at
+    return token, token_hash, expires_at
 
 
-def hash_session_token(token: str) -> bytes:
+def hash_token(token: str) -> bytes:
     return hashlib.sha256(token.encode()).digest()
 
 

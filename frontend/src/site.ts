@@ -41,5 +41,8 @@ export const PUBLIC_PAGES = {
 
 export const NOT_FOUND_TITLE = "Page not found | ClearWorth";
 
+/** Where the links in emails lead, and the page that asks for one. Search engines aren't told. */
+export const EMAIL_PATHS = { forgot: "/forgot", reset: "/reset", confirm: "/confirm" };
+
 /** Pages that need a login. */
 export const APP_PATHS = ["/spending", "/forecast", "/what-if", "/goals", "/transactions", "/accounts", "/account"];

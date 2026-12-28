@@ -4,10 +4,11 @@ import { Navigate, Route, Routes, useLocation, useNavigationType } from "react-r
 
 import { api, type User } from "./api";
 import { AuthPage } from "./AuthPage";
+import { ConfirmPage, ForgotPage, ResetPage } from "./EmailPages";
 import { PrivacyPage, TermsPage } from "./LegalPages";
 import { NotFound } from "./NotFound";
 import { PublicPage } from "./PublicPage";
-import { APP_PATHS, HOME, PUBLIC_PAGES } from "./site";
+import { APP_PATHS, EMAIL_PATHS, HOME, PUBLIC_PAGES } from "./site";
 import { Toasts } from "./Toasts";
 
 // Downloaded after logging in, so that the public pages open faster.
@@ -45,9 +46,12 @@ export function App() {
   return (
     <>
     <Routes>
-      {/* These two never wait for the account, so they also open while it can't be reached. */}
+      {/* These never wait for the account, so they also open while it can't be reached. */}
       <Route path="/privacy" element={<PublicPage loggedIn={loggedIn}><PrivacyPage /></PublicPage>} />
       <Route path="/terms" element={<PublicPage loggedIn={loggedIn}><TermsPage /></PublicPage>} />
+      <Route path={EMAIL_PATHS.forgot} element={<ForgotPage />} />
+      <Route path={EMAIL_PATHS.reset} element={<ResetPage />} />
+      <Route path={EMAIL_PATHS.confirm} element={<ConfirmPage />} />
       <Route path="*" element={<Account me={me} />} />
     </Routes>
     <Toasts />

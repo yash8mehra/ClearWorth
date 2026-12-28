@@ -32,6 +32,8 @@ class User(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(unique=True)
     password_hash: Mapped[str]
+    # Null for an account from before this copy could send email. It works all the same.
+    email_verified_at: Mapped[dt.datetime | None]
     created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 
@@ -42,6 +44,28 @@ class AuthSession(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
+    expires_at: Mapped[dt.datetime]
+
+
+class EmailLink(Base):
+    """A link that works once, for whoever can read an email address. See app/links.py."""
+
+    __tablename__ = "email_links"
+    __table_args__ = (
+        CheckConstraint("kind IN ('signup', 'verify', 'reset')", name="email_links_kind_check"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    kind: Mapped[str]
+    email: Mapped[str] = mapped_column(index=True)
+    # Null for a sign-up, and until the worker has looked for the account.
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    # The password of an account that doesn't exist yet. Only for a sign-up.
+    password_hash: Mapped[str | None]
+    # Null until the worker sends it.
+    token_hash: Mapped[bytes | None] = mapped_column(LargeBinary, unique=True)
     expires_at: Mapped[dt.datetime]
 
 

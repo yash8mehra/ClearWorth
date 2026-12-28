@@ -4,6 +4,7 @@ both are wiped between tests."""
 
 import datetime as dt
 import os
+import threading
 import uuid
 from decimal import Decimal
 
@@ -31,11 +32,13 @@ from rq.timeouts import TimerDeathPenalty  # noqa: E402
 from sqlalchemy import select, text  # noqa: E402
 
 from app.bank import PLAID  # noqa: E402
+from app.config import get_settings  # noqa: E402
 from app.db import get_engine, system_session  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Account, BankConnection, Transaction, User  # noqa: E402
 from app.queue import get_queue, get_redis  # noqa: E402
 from tests.sample_bank import SampleBank  # noqa: E402
+from tests.sample_mail import SampleMail  # noqa: E402
 
 PASSWORD = "correct horse battery"
 
@@ -59,6 +62,23 @@ def clean(database):
 @pytest.fixture(autouse=True)
 def sample_bank(monkeypatch):
     monkeypatch.setattr("app.bank.PlaidProvider", SampleBank)
+
+
+@pytest.fixture
+def mail(monkeypatch):
+    """Turn email on, and return the service that receives it. Without this, it is off."""
+    with SampleMail(("127.0.0.1", 0)) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        monkeypatch.setenv("SMTP_HOST", "127.0.0.1")
+        monkeypatch.setenv("SMTP_PORT", str(server.server_address[1]))
+        monkeypatch.setenv("SMTP_SECURITY", "none")
+        monkeypatch.setenv("MAIL_FROM", "ClearWorth <hello@clearworth.example>")
+        monkeypatch.setenv("SITE_URL", "https://clearworth.example/")
+        get_settings.cache_clear()
+        yield server
+        server.shutdown()
+    monkeypatch.undo()
+    get_settings.cache_clear()
 
 
 @pytest.fixture

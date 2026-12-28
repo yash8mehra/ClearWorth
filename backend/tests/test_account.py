@@ -6,6 +6,7 @@ from sqlalchemy import text
 
 from app.bank import BankError
 from app.db import system_session
+from app.links import make_reset_link
 from app.main import app
 from app.models import Base
 from app.routes import connections
@@ -23,6 +24,8 @@ def rows_per_table() -> dict[str, int]:
 def fill(client, connect_bank) -> None:
     """Leave a row in every table that belongs to a user."""
     connect_bank(client)
+    email = client.get("/api/auth/me").json()["email"]
+    assert make_reset_link(email)
     # One half of a transfer takes no category.
     listed = client.get("/api/transactions").json()["transactions"]
     transaction = next(item for item in listed if item["match"] is None)
@@ -88,3 +91,49 @@ def test_keeps_the_account_when_the_bank_cannot_be_told(
     monkeypatch.setattr(connections, "get_provider", lambda name: Bank())
     assert ana.post("/api/account/delete", json={"password": PASSWORD}).status_code == status
     assert (ana.get("/api/auth/me").json() is None) == (status == 204)
+
+
+NEW_PASSWORD = "a whole new password"
+
+
+def log_in(password: str) -> int:
+    body = {"email": "ana@example.com", "password": password}
+    return TestClient(app).post("/api/auth/login", json=body).status_code
+
+
+def test_changing_the_password_ends_every_other_login(signed_up):
+    ana = signed_up("ana@example.com")
+    bo = signed_up("bo@example.com")
+    elsewhere = TestClient(app)
+    credentials = {"email": "ana@example.com", "password": PASSWORD}
+    assert elsewhere.post("/api/auth/login", json=credentials).status_code == 200
+    link = make_reset_link("ana@example.com")
+
+    body = {"current_password": PASSWORD, "new_password": NEW_PASSWORD}
+    assert ana.post("/api/account/password", json=body).status_code == 204
+
+    assert (log_in(PASSWORD), log_in(NEW_PASSWORD)) == (401, 200)
+    assert ana.get("/api/auth/me").json()["email"] == "ana@example.com"
+    assert elsewhere.get("/api/auth/me").json() is None
+    assert bo.get("/api/auth/me").json()["email"] == "bo@example.com"
+    # A link to choose a password from before the change is dead too.
+    body = {"token": link.split("#")[1], "password": "somebody else's choice"}
+    assert ana.post("/api/auth/reset", json=body).status_code == 400
+
+
+def test_changing_the_password_needs_the_current_one(signed_up):
+    ana = signed_up("ana@example.com")
+    body = {"current_password": "not my password", "new_password": NEW_PASSWORD}
+    codes = [ana.post("/api/account/password", json=body).status_code for _ in range(11)]
+    assert codes == [403] * 10 + [429]
+    assert log_in(PASSWORD) == 200
+    assert TestClient(app).post("/api/account/password", json=body).status_code == 401
+
+
+def test_a_new_password_that_is_too_short_is_refused(signed_up):
+    ana = signed_up("ana@example.com")
+    body = {"current_password": PASSWORD, "new_password": "short-one"}
+    response = ana.post("/api/account/password", json=body)
+    assert response.status_code == 422
+    assert "short-one" not in response.text
+    assert log_in(PASSWORD) == 200

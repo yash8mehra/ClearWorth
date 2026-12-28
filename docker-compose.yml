@@ -18,6 +18,14 @@ x-backend: &backend
     COOKIE_SECURE: ${COOKIE_SECURE:-false}
     # For each visitor's address. The browser tests raise it for their own copy.
     SIGNUPS_PER_HOUR: ${SIGNUPS_PER_HOUR:-20}
+    # For the links in emails. Without SMTP_HOST no email is sent. See the README.
+    SITE_URL: ${SITE_URL:-http://localhost:${WEB_PORT:-8080}}
+    SMTP_HOST: ${SMTP_HOST:-}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+    SMTP_USERNAME: ${SMTP_USERNAME:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    MAIL_FROM: ${MAIL_FROM:-}
 
 services:
   db:

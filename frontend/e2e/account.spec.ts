@@ -102,15 +102,39 @@ test("says so when the server can't be reached, and recovers", async ({ page }) 
   await expect(page.getByRole("button", { name: "Connect a bank" })).toBeVisible();
 });
 
+test("changes the password, which logs out everywhere else", async ({ page, browser }) => {
+  const email = await signUp(page);
+  const other = await (await browser.newContext()).newPage();
+  const login = (password: string) =>
+    other.request.post("/api/auth/login", { data: { email, password } });
+  expect((await login(PASSWORD)).status()).toBe(200);
+
+  await page.goto("/account");
+  await page.getByLabel("Current password").fill("not my password");
+  await page.getByLabel("New password").fill("a whole new password");
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByRole("alert")).toContainText("Nothing was changed.");
+  await page.getByLabel("Current password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByText("Your password was changed.")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText(email)).toBeVisible();
+  await other.goto("/account");
+  await expect(other).toHaveURL("/login");
+  expect((await login(PASSWORD)).status()).toBe(401);
+  expect((await login("a whole new password")).status()).toBe(200);
+});
+
 test("deletes an account for good, after asking for the password", async ({ page }) => {
   const email = await signUpWithBank(page);
   page.on("dialog", (dialog) => dialog.accept());
   await page.goto("/");
   await page.getByRole("contentinfo").getByRole("link", { name: "Account" }).click();
-  await page.getByLabel("Your password").fill("not my password");
+  await page.getByLabel("Your password", { exact: true }).fill("not my password");
   await page.getByRole("button", { name: "Delete account" }).click();
   await expect(page.getByRole("alert")).toContainText("Nothing was deleted.");
-  await page.getByLabel("Your password").fill(PASSWORD);
+  await page.getByLabel("Your password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Delete account" }).click();
   await expect(page.getByText("Your account was deleted.")).toBeVisible();
 

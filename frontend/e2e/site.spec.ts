@@ -3,13 +3,14 @@ import { expect, test } from "@playwright/test";
 import { region, signUpWithBank } from "./helpers";
 
 const PAGES = ["/", "/spending", "/forecast", "/what-if", "/goals", "/transactions", "/accounts", "/account"];
+const EMAIL_PAGES = ["/forgot", "/reset", "/reset#x", "/confirm#x"];
 
 test("no page breaks the content policy or logs an error", async ({ page }) => {
   const problems: string[] = [];
   page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
   page.on("pageerror", (error) => problems.push(error.message));
   await signUpWithBank(page);
-  for (const path of PAGES) {
+  for (const path of [...PAGES, ...EMAIL_PAGES]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
   }
@@ -103,7 +104,8 @@ test.describe("on a small phone", () => {
       ]);
       expect(content, what).toBeLessThanOrEqual(screen!);
     };
-    for (const path of ["/", "/login", "/signup", "/privacy", "/terms", "/no-such-page"]) {
+    const open = ["/", "/login", "/signup", "/privacy", "/terms", "/no-such-page"];
+    for (const path of [...open, ...EMAIL_PAGES]) {
       await page.goto(path);
       await fits(path);
     }

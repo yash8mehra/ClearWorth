@@ -41,6 +41,31 @@ The Trial plan allows 10 bank connections in total. Disconnecting one doesn't gi
 
 ClearWorth only talks to Plaid's production service. A bank connected in Plaid's sandbox by an earlier version stays as it was, but no longer updates.
 
+### Send email
+
+Without an email service, signing up logs you in right away and no address is verified. That is fine on your own computer. A public copy should send email. Signing up then ends with a link in an email, a forgotten password can be replaced from one, and neither page tells a stranger who has an account.
+
+Any service that offers SMTP works. Put its details in `.env` and run `docker compose up --build` again:
+
+```
+SMTP_HOST=smtp.example.com
+SMTP_USERNAME=...
+SMTP_PASSWORD=...
+MAIL_FROM=ClearWorth <hello@clearworth.example>
+```
+
+The connection uses port 587 with STARTTLS. For a service that wants TLS from the start, add `SMTP_PORT=465` and `SMTP_SECURITY=tls`. Links in emails start with `SITE_URL`.
+
+Accounts from before email was turned on keep working. Their Account page offers to verify the address.
+
+### Forgot your password
+
+If your copy sends email, use the link on the log in page. If it doesn't, make a link yourself and open it within an hour:
+
+```
+docker compose exec api python -m app.reset_link you@example.com
+```
+
 ### Look inside the database
 
 While ClearWorth is running, start the database viewer:
@@ -110,9 +135,11 @@ Across 12 simulated accounts with 12 months each, next month's spending was off 
 
 **Secrets.** Bank access tokens are encrypted before they are stored, and the encryption key can be rotated. Passwords are hashed with Argon2. Login sessions use a cookie that scripts can't read, and only a hash of it is stored. ClearWorth never sees a bank password, because Plaid handles the bank sign-in.
 
-**Other protections.** Requests that change something are refused when they come from another website. Logging in, signing up and calls to the bank are limited. A content security policy only lets the site's own scripts and Plaid's run. Search terms, names and amounts stay out of the logs, and browsers are told not to keep copies of the answers. The website's container can reach the API, but not the database or the queue. CI fails when a library has a known vulnerability.
+**Other protections.** Requests that change something are refused when they come from another website. Logging in, signing up, emails and calls to the bank are limited. A content security policy only lets the site's own scripts and Plaid's run. Search terms, names and amounts stay out of the logs, and browsers are told not to keep copies of the answers. The website's container can reach the API, but not the database or the queue. CI fails when a library has a known vulnerability.
 
 **Landing page.** The lake at the top is worked out from four sliders by `lake.ts`, and GSAP glides the drawing from the old numbers to the new ones. Below it, each picture is a function of how far you have scrolled, from 0 to 1. The two motion libraries are only downloaded on this page, and people who ask their device for less motion get the finished pictures. The numbers in those pictures are samples.
+
+**Emails.** Signing up and asking for a new password answer the same, and do the same work, whether or not the address has an account. The worker looks that up later, and only the email says it. So an account isn't created until the link in the email is opened. A link works once, for 24 hours, or for one hour when it changes a password. Only its hash is stored, and its secret comes after the `#`, so it is in no server's log. Changing or replacing a password ends every other login. Without an email service, sign-up does say when an address is taken, because it can't tell the owner any other way.
 
 **Deleting an account.** The Account page asks for the password, ends ClearWorth's access at every bank, and then deletes the user. Every other table hangs off the user, so the database removes the rest in the same step. If a bank can't be reached, nothing is deleted, so no bank stays connected without an account to end it from.
 
@@ -130,6 +157,7 @@ A public copy needs a proxy or host in front of it that handles https and sends 
 
 - `SITE_URL`: the public address, such as `https://clearworth.example`. It goes into link previews and the sitemap when the website is built.
 - `COOKIE_SECURE=true`: only send the login cookie over https.
+- The `SMTP_` lines and `MAIL_FROM`, from [Send email](#send-email).
 
 ## Test it
 
@@ -157,5 +185,7 @@ cd frontend
 npx playwright install chromium
 npm run e2e
 ```
+
+Signing up works differently once a copy sends email, so those tests get a run of their own. Run the first command again with `--env-file frontend/e2e/mail.env` after the other env files, which sends email to a stand-in that delivers nothing. Then set the environment variable `WITH_EMAIL` to `true` and run `npm run e2e` again.
 
 `docker compose -p clearworth-e2e down --volumes` removes that copy again. Your own copy and its data are not touched.

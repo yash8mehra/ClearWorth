@@ -3,6 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 /** Tests run against a full copy of ClearWorth that is already up. See the README. */
 export default defineConfig({
   testDir: "e2e",
+  // Signing up works differently once a copy sends email, so those tests get a run of their own.
+  testMatch: process.env.WITH_EMAIL ? "email.spec.ts" : /(?<!email)\.spec\.ts$/,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   workers: 4,

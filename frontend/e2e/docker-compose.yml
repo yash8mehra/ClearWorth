@@ -10,3 +10,14 @@ services:
   worker:
     command: python -m tests.sample_bank rq worker sync --with-scheduler
     volumes: *tests
+
+  # Stands in for an email service. It is only used once mail.env is added.
+  mail:
+    image: ${COMPOSE_PROJECT_NAME:-clearworth}-backend
+    command: python -m tests.sample_mail
+    volumes: *tests
+    networks: [inside]
+    ports:
+      - "127.0.0.1:8091:8091"
+    depends_on:
+      api: { condition: service_healthy }
