@@ -16,6 +16,30 @@ test("a new visitor signs up, connects the bank and sees transactions", async ({
   await expect(page.getByText(/^Updated /)).toBeVisible();
 });
 
+test("signs in again on the same connection when the bank's sign-in expires", async ({ page }) => {
+  await skipBankSignIn(page);
+  await signUpWithBank(page);
+  const posts: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST") posts.push(new URL(request.url()).pathname);
+  });
+  // The sample bank never signs anyone out, so its status says so until the next update.
+  await page.route("**/api/connections", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    if (!posts.some((path) => path.endsWith("/sync"))) {
+      body.connections[0].status = "needs_reconnect";
+    }
+    await route.fulfill({ response, json: body });
+  });
+  await page.goto("/transactions");
+  await expect(page.getByText(/^Sign-in expired/)).toBeVisible();
+  await page.getByRole("button", { name: "Sign in to Sample Bank again" }).click();
+  await expect(page.getByText(/^Updated /)).toBeVisible();
+  await expect(page.locator(".row").first()).toBeVisible();
+  expect(posts.filter((path) => path === "/api/connections")).toEqual([]);
+});
+
 test("sign-up refuses a short password and an email that is taken", async ({ page, browser }) => {
   const email = await signUp(page);
   const other = await (await browser.newContext()).newPage();

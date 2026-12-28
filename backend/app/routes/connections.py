@@ -194,6 +194,22 @@ def _find(db, user_id: uuid.UUID, connection_id: uuid.UUID) -> BankConnection:
     return connection
 
 
+@router.post("/{connection_id}/link-token")
+def create_repair_token(connection_id: uuid.UUID, user: CurrentUser) -> LinkTokenOut:
+    """Sign in to the same connection again. Its access token stays the same, so nothing is
+    exchanged afterwards, and Plaid doesn't count it as another connection."""
+    limit_attempts("link", str(user.id), limit=CONNECTS_PER_HOUR, window_seconds=3600)
+    with user_session(user.id) as db:
+        connection = _find(db, user.id, connection_id)
+    try:
+        token = get_provider(connection.provider).create_link_token(
+            user.id, decrypt_token(connection.access_token_encrypted)
+        )
+    except BankError as error:
+        raise _bank_unavailable(error) from None
+    return LinkTokenOut(link_token=token)
+
+
 @router.post("/{connection_id}/sync", status_code=202)
 def sync_now(connection_id: uuid.UUID, user: CurrentUser) -> None:
     limit_attempts("sync", str(user.id), limit=SYNCS_PER_HOUR, window_seconds=3600)

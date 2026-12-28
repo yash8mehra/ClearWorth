@@ -37,6 +37,7 @@ def test_api_cannot_change_someone_elses_connection(two_users):
     ana, bo = two_users
     bo_connection = bo.get("/api/connections").json()["connections"][0]["id"]
     assert ana.post(f"/api/connections/{bo_connection}/sync").status_code == 404
+    assert ana.post(f"/api/connections/{bo_connection}/link-token").status_code == 404
     assert ana.delete(f"/api/connections/{bo_connection}").status_code == 404
     assert len(bo.get("/api/connections").json()["connections"]) == 1
 

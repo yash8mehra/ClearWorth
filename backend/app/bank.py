@@ -67,7 +67,9 @@ class SyncPage:
 
 
 class BankProvider(Protocol):
-    def create_link_token(self, user_id: uuid.UUID) -> str: ...
+    def create_link_token(self, user_id: uuid.UUID, access_token: str | None = None) -> str:
+        """Open the bank's sign-in for a new connection, or again for the one with this token."""
+        ...
 
     def exchange_public_token(self, public_token: str) -> tuple[str, str]:
         """Return the access token and the provider's id for the connection."""
@@ -93,15 +95,20 @@ class PlaidProvider:
             httpx_client=httpx_client,
         )
 
-    def create_link_token(self, user_id: uuid.UUID) -> str:
+    def create_link_token(self, user_id: uuid.UUID, access_token: str | None = None) -> str:
+        # Plaid wants no products when it repairs a connection, which already has them.
+        purpose = (
+            {"access_token": access_token}
+            if access_token
+            else {"products": ["transactions"], "transactions": {"days_requested": 730}}
+        )
         with _plaid_errors():
             response = self._client.link.create_token(
                 client_name="ClearWorth",
                 language="en",
                 country_codes=["US"],
                 user={"client_user_id": str(user_id)},
-                products=["transactions"],
-                transactions={"days_requested": 730},
+                **purpose,
             )
         return response.link_token
 

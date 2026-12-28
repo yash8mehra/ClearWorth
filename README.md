@@ -37,7 +37,7 @@ You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and P
 3. Copy the client ID and the **Production** secret from the [keys page](https://dashboard.plaid.com/developers/keys) into `PLAID_CLIENT_ID` and `PLAID_PRODUCTION_SECRET` in `.env`. Add the second line if it isn't there.
 4. Run `docker compose up --build` again and choose "Connect a bank".
 
-The Trial plan allows 10 bank connections in total. Disconnecting one doesn't give it back, and connecting the same bank again uses another.
+The Trial plan allows 10 bank connections in total. Disconnecting one doesn't give it back, and connecting the same bank again uses another. When a bank's sign-in expires, choose "Sign in again" next to it instead. That repairs the connection you have, keeps its transactions, and doesn't use another.
 
 ClearWorth only talks to Plaid's production service. A bank connected in Plaid's sandbox by an earlier version stays as it was, but no longer updates.
 

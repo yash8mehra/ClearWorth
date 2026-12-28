@@ -309,6 +309,11 @@ function fakeApi({
         return reply(200, { can_connect: canConnect, connections, own_accounts: ownAccounts });
       case "POST /api/connections/link-token":
         return reply(200, { link_token: "link" });
+      case "POST /api/connections/bank/link-token":
+        return reply(200, { link_token: "repair" });
+      case "POST /api/connections/bank/sync":
+        bank.status = "ok";
+        return reply(202);
       case "POST /api/connections":
         connections.push(bank);
         return reply(201, { id: "bank" });
@@ -440,11 +445,18 @@ it("filters by account", async () => {
   await vi.waitFor(() => expect(calls).toContain("GET /api/transactions?account_id=acc"));
 });
 
-it("says what to do when the bank sign-in has expired", async () => {
-  fakeApi({ loggedIn: true, connected: true, status: "needs_reconnect" });
+it("signs in again on the same connection when the bank sign-in has expired", async () => {
+  const calls = fakeApi({ loggedIn: true, connected: true, status: "needs_reconnect" });
   const user = open("/");
   await user.click(await screen.findByRole("link", { name: "Check Sample Bank" }));
   expect(await screen.findByText(/Sign-in expired/)).toBeVisible();
+
+  await user.click(screen.getByRole("button", { name: "Sign in to Sample Bank again" }));
+  expect(await screen.findByText(/^Updated /)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Sign in to Sample Bank again" })).toBeNull();
+  expect(calls).toContain("POST /api/connections/bank/sync");
+  // That would be a new connection, and Plaid only gives out a few.
+  expect(calls).not.toContain("POST /api/connections");
 });
 
 it("says that old test data no longer updates, and only offers to disconnect it", async () => {

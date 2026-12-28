@@ -15,6 +15,7 @@ from app.matching import rematch
 from app.models import BankConnection, Match, Transaction
 from app.queue import get_queue
 from app.security import decrypt_token, encrypt_token
+from tests.sample_bank import SampleBank
 
 ACCOUNT = BankAccount(
     "acc", "Checking", "0001", "depository", "checking", Decimal("100.00"), None, "USD"
@@ -209,6 +210,28 @@ def test_expired_bank_login_asks_for_reconnection(connection_id, bank):
     bank((None, BankError("ITEM_LOGIN_REQUIRED")))
     jobs.sync_connection_job(str(connection_id))
     assert connection(connection_id).status == "needs_reconnect"
+
+
+def test_signing_in_again_keeps_the_connection_and_its_transactions(
+    signed_up, connect_bank, run_worker, monkeypatch
+):
+    ana = signed_up("ana@example.com")
+    old = uuid.UUID(connect_bank(ana))
+    before, token = saved(), decrypt_token(connection(old).access_token_encrypted)
+    sync.set_status(old, "needs_reconnect")
+    asked = []
+    monkeypatch.setattr(
+        SampleBank, "create_link_token", lambda _, user, token: asked.append(token) or "link"
+    )
+    assert ana.post(f"/api/connections/{old}/link-token").json() == {"link_token": "link"}
+    assert asked == [token]
+
+    ana.post(f"/api/connections/{old}/sync")
+    run_worker()
+    [bank] = ana.get("/api/connections").json()["connections"]
+    assert (bank["id"], bank["status"]) == (str(old), "ok")
+    assert before and before.items() <= saved().items()
+    assert decrypt_token(connection(old).access_token_encrypted) == token
 
 
 def test_temporary_failure_is_retried_by_the_queue(connection_id, bank, run_worker):

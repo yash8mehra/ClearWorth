@@ -1,8 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
-import { usePlaidLink } from "react-plaid-link";
 
 import { api } from "./api";
+import { PlaidWindow } from "./PlaidWindow";
 import { say } from "./Toasts";
 
 export function ConnectBank({ secondary = false }: { secondary?: boolean }) {
@@ -34,7 +33,9 @@ export function ConnectBank({ secondary = false }: { secondary?: boolean }) {
       {linkToken && (
         <PlaidWindow
           linkToken={linkToken}
-          onSuccess={(publicToken, bank) => connect.mutate({ publicToken, bank })}
+          onSuccess={(publicToken, bank) => {
+            if (publicToken) connect.mutate({ publicToken, bank });
+          }}
           onClose={start.reset}
         />
       )}
@@ -45,25 +46,4 @@ export function ConnectBank({ secondary = false }: { secondary?: boolean }) {
       )}
     </div>
   );
-}
-
-/** Opens Plaid's own sign-in window as soon as it has loaded. */
-function PlaidWindow(props: {
-  linkToken: string;
-  onSuccess: (publicToken: string, bank: string) => void;
-  onClose: () => void;
-}) {
-  const { open, ready } = usePlaidLink({
-    token: props.linkToken,
-    onSuccess: (publicToken, metadata) => {
-      // Null only in Plaid flows that ClearWorth doesn't use.
-      if (publicToken) props.onSuccess(publicToken, metadata.institution?.name ?? "Bank");
-      props.onClose();
-    },
-    onExit: props.onClose,
-  });
-  useEffect(() => {
-    if (ready) open();
-  }, [ready, open]);
-  return null;
 }

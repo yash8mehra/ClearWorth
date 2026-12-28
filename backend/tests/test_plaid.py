@@ -88,6 +88,16 @@ def test_asks_for_a_transactions_link_token():
     assert sent["user"] == {"client_user_id": str(user_id)}
 
 
+def test_signing_in_again_repairs_the_same_connection():
+    provider, requests = plaid(
+        200, {"link_token": "link-2", "expiration": "2026-01-02T00:00:00Z", "request_id": "r"}
+    )
+    assert provider.create_link_token(uuid.uuid4(), "access-token") == "link-2"
+    sent = json.loads(requests[0].content)
+    assert sent["access_token"] == "access-token"
+    assert not {"products", "transactions"} & sent.keys()
+
+
 def test_an_unreadable_reply_keeps_its_transactions_out_of_the_error():
     with pytest.raises(BankError) as caught, _plaid_errors():
         raise ParsingError(status_code=200, body=SYNC_REPLY)

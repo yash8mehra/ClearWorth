@@ -457,6 +457,9 @@ export const api = {
 
   connections: () => request<Connections>("GET", "/connections"),
   linkToken: () => request<{ link_token: string }>("POST", "/connections/link-token"),
+  /** For signing in again to a bank that is already connected. */
+  repairToken: (id: string) =>
+    request<{ link_token: string }>("POST", `/connections/${id}/link-token`),
   connect: (public_token: string, institution_name: string) =>
     request<{ id: string }>("POST", "/connections", { public_token, institution_name }),
   refresh: (id: string) => request<void>("POST", `/connections/${id}/sync`),

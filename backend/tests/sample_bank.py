@@ -74,7 +74,7 @@ class SampleBank:
     OPENING_CHECKING = Decimal("2650.00")
     OPENING_SAVINGS = Decimal("4200.00")
 
-    def create_link_token(self, user_id: uuid.UUID) -> str:
+    def create_link_token(self, user_id: uuid.UUID, access_token: str | None = None) -> str:
         return "sample"
 
     def exchange_public_token(self, public_token: str) -> tuple[str, str]:
