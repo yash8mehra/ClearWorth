@@ -57,6 +57,7 @@ class AccountOut(BaseModel):
 class ConnectionOut(BaseModel):
     id: uuid.UUID
     institution_name: str
+    # As in the database, or retired when its provider is gone and it can't update any more.
     status: str
     last_synced_at: dt.datetime | None
     accounts: list[AccountOut]
@@ -126,7 +127,7 @@ def list_connections(user: CurrentUser) -> ConnectionsOut:
             ConnectionOut(
                 id=connection.id,
                 institution_name=connection.institution_name,
-                status=connection.status,
+                status=connection.status if connection.provider == PLAID else "retired",
                 last_synced_at=connection.last_synced_at,
                 accounts=[
                     out(account) for account in accounts if account.connection_id == connection.id
@@ -198,6 +199,8 @@ def sync_now(connection_id: uuid.UUID, user: CurrentUser) -> None:
     limit_attempts("sync", str(user.id), limit=SYNCS_PER_HOUR, window_seconds=3600)
     with user_session(user.id) as db:
         connection = _find(db, user.id, connection_id)
+        if connection.provider != PLAID:
+            raise HTTPException(409, "This bank no longer updates.")
         if connection.status == "syncing":
             return
         connection.status = "syncing"

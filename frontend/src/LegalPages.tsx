@@ -55,8 +55,7 @@ export function PrivacyPage() {
         Bank sign-in is handled by Plaid, in Plaid's own window, so ClearWorth never sees your bank
         password. Plaid is told a random ID for your account, not your email. What Plaid does with
         your data is covered by{" "}
-        <a href="https://plaid.com/legal/#end-user-privacy-policy">Plaid's privacy policy</a>. This
-        version only connects to Plaid's test banks, not to real ones.
+        <a href="https://plaid.com/legal/#end-user-privacy-policy">Plaid's privacy policy</a>.
       </p>
 
       <h2>Cookies</h2>

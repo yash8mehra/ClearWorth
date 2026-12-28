@@ -9,12 +9,14 @@ from typing import Protocol
 import httpx
 from plaid.client import Plaid
 from plaid.core.api_error import ApiError
+from plaid.core.parse_error import ParsingError
 from plaid.environment import PlaidEnvironment
 
 from app.config import get_settings
 
 # How a connection's row names the provider it came from.
-PLAID = "plaid"
+# Rows from before real banks say "plaid". They hold test data that Plaid no longer updates here.
+PLAID = "plaid_production"
 
 
 class BankError(Exception):
@@ -84,9 +86,9 @@ class PlaidProvider:
     def __init__(self, httpx_client: httpx.Client | None = None) -> None:
         settings = get_settings()
         self._client = Plaid(
-            environment=PlaidEnvironment.SANDBOX,
+            environment=PlaidEnvironment.PRODUCTION,
             client_id=settings.plaid_client_id,
-            secret=settings.plaid_secret.get_secret_value(),
+            secret=settings.plaid_production_secret.get_secret_value(),
             timeout=30,
             httpx_client=httpx_client,
         )
@@ -168,6 +170,9 @@ class _plaid_errors:  # noqa: N801 (used like a function)
             code = getattr(exc.body, "error_code", None) or f"HTTP_{exc.status_code}"
             retryable = exc.status_code == 429 or (exc.status_code or 500) >= 500
             raise BankError(code, retryable=retryable) from None
+        if isinstance(exc, ParsingError):
+            # Its text is the whole reply, with the transactions in it.
+            raise BankError("UNREADABLE_REPLY") from None
 
 
 def get_provider(name: str) -> BankProvider:

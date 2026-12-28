@@ -228,20 +228,22 @@ def test_scheduled_run_queues_every_reachable_connection(connection_id):
     assert len(get_queue()) == 0
 
 
-def test_a_bank_from_a_removed_provider_keeps_its_data_and_can_be_disconnected(
-    signed_up, connect_bank, run_worker
+def test_a_sandbox_bank_keeps_its_data_and_can_be_disconnected(
+    signed_up, connect_bank, monkeypatch
 ):
     ana = signed_up("ana@example.com")
     old = connect_bank(ana)
     before = saved()
     with system_session() as db:
-        db.get(BankConnection, uuid.UUID(old)).provider = "gone"
+        db.get(BankConnection, uuid.UUID(old)).provider = "plaid"
+    # Real banks are the only thing Plaid may be asked about now.
+    monkeypatch.setattr("app.bank.PlaidProvider", None)
 
     jobs.sync_all_job()
     assert len(get_queue()) == 0
-    ana.post(f"/api/connections/{old}/sync")
-    run_worker()
-    assert connection(uuid.UUID(old)).status == "error"
+    assert ana.post(f"/api/connections/{old}/sync").status_code == 409
+    assert ana.get("/api/connections").json()["connections"][0]["status"] == "retired"
+    assert connection(uuid.UUID(old)).status == "ok"
     assert before and saved() == before
 
     assert ana.delete(f"/api/connections/{old}").status_code == 204

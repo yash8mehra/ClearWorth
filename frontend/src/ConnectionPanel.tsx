@@ -14,6 +14,7 @@ export function bankStatus({ status, last_synced_at }: Connection): string {
   if (status === "syncing") return "Getting transactions…";
   if (status === "error") return "Couldn't update. Try refreshing.";
   if (status === "needs_reconnect") return "Sign-in expired. Disconnect, then connect again.";
+  if (status === "retired") return "Test data that no longer updates. Disconnect to delete it.";
   if (!last_synced_at) return "Not updated yet";
   const time = new Date(last_synced_at);
   return `Updated ${time.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}`;
@@ -92,14 +93,16 @@ export function BankActions({ connection }: { connection: Connection }) {
   return (
     <>
       <div className="bank-actions">
-        <button
-          className="link-button"
-          disabled={connection.status === "syncing" || refresh.isPending}
-          onClick={() => refresh.mutate()}
-          aria-label={`Refresh ${bank}`}
-        >
-          Refresh
-        </button>
+        {connection.status !== "retired" && (
+          <button
+            className="link-button"
+            disabled={connection.status === "syncing" || refresh.isPending}
+            onClick={() => refresh.mutate()}
+            aria-label={`Refresh ${bank}`}
+          >
+            Refresh
+          </button>
+        )}
         <button
           className="link-button"
           disabled={disconnect.isPending}

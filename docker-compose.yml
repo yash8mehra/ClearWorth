@@ -12,7 +12,7 @@ x-backend: &backend
     RQ_REDIS_URL: redis://redis:6379/0
     TOKEN_ENCRYPTION_KEYS: ${TOKEN_ENCRYPTION_KEYS:?Run python scripts/setup_env.py first}
     PLAID_CLIENT_ID: ${PLAID_CLIENT_ID:-}
-    PLAID_SECRET: ${PLAID_SECRET:-}
+    PLAID_PRODUCTION_SECRET: ${PLAID_PRODUCTION_SECRET:-}
     # Off, because this setup is served over plain http on your own computer. Turn it on in
     # .env for a public copy, which has https.
     COOKIE_SECURE: ${COOKIE_SECURE:-false}

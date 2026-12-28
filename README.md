@@ -1,6 +1,6 @@
 # ClearWorth
 
-A personal finance website. Sign up, connect a bank through [Plaid](https://plaid.com/docs/sandbox/), and see the transactions from all your accounts in one place.
+A personal finance website. Sign up, connect a bank through [Plaid](https://plaid.com/), and see the transactions from all your accounts in one place.
 
 - **Overview:** your balance on every day as the level of a lake, with ranges, one account at a time, and the next 30 days predicted. Below it are the money left until payday, the bills on their way, and things worth a look, such as a price rise. A summary says what was spent, what came in, what was saved and how your goals are going, for this month, last month or 12 months.
 - **Spending:** this month against your usual one, spending by category, budgets, and the bills and subscriptions it found.
@@ -28,16 +28,18 @@ You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and P
 
    Set `WEB_PORT` in `.env` if port 8080 is taken.
 
-3. Open <http://localhost:8080> and create an account. Then add an account with a CSV file from your bank, or set up Plaid's test banks as described next. Without Plaid's keys, files are the only way to add transactions.
+3. Open <http://localhost:8080> and create an account. Then add an account with a CSV file from your bank, or connect a bank as described next. Without Plaid's keys, files are the only way to add transactions.
 
-### Use Plaid's test banks
+### Connect real banks
 
-1. Create a free account at [dashboard.plaid.com](https://dashboard.plaid.com/signup).
-2. Copy the client ID and the **Sandbox** secret from the [keys page](https://dashboard.plaid.com/developers/keys) into `PLAID_CLIENT_ID` and `PLAID_SECRET` in `.env`.
-3. Run `docker compose up --build` again and choose "Connect a bank".
-4. Search for "First Platypus Bank", then sign in with the username `user_transactions_dynamic` and any password.
+1. Create an account at [dashboard.plaid.com](https://dashboard.plaid.com/signup), and get production access. The free [Trial plan](https://dashboard.plaid.com/trial-plan) is for new teams in the US and Canada.
+2. In the dashboard's [Link settings](https://dashboard.plaid.com/link/data-transparency-v5), pick what you use the data for and publish it. Plaid requires this before its window opens for real banks.
+3. Copy the client ID and the **Production** secret from the [keys page](https://dashboard.plaid.com/developers/keys) into `PLAID_CLIENT_ID` and `PLAID_PRODUCTION_SECRET` in `.env`. Add the second line if it isn't there.
+4. Run `docker compose up --build` again and choose "Connect a bank".
 
-ClearWorth only talks to Plaid's sandbox, so it can't reach a real bank account.
+The Trial plan allows 10 bank connections in total. Disconnecting one doesn't give it back, and connecting the same bank again uses another.
+
+ClearWorth only talks to Plaid's production service. A bank connected in Plaid's sandbox by an earlier version stays as it was, but no longer updates.
 
 ### Look inside the database
 
@@ -61,7 +63,7 @@ flowchart LR
   api -- "queues a sync" --> redis[("Redis")]
   scheduler["Scheduler<br>every 6 hours"] --> redis
   redis --> worker["RQ worker"]
-  worker --> bank["Plaid sandbox"]
+  worker --> bank["Plaid"]
   worker --> db
 ```
 

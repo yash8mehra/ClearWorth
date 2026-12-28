@@ -23,18 +23,20 @@ class Settings(BaseSettings):
     signups_per_hour: int = 20
 
     plaid_client_id: str = ""
-    plaid_secret: SecretStr = SecretStr("")
+    # For real banks. The sandbox has a secret of its own, which isn't used.
+    plaid_production_secret: SecretStr = SecretStr("")
 
     @model_validator(mode="after")
     def check_plaid_keys(self) -> "Settings":
-        if bool(self.plaid_client_id) != bool(self.plaid_secret.get_secret_value()):
-            raise ValueError("Set both PLAID_CLIENT_ID and PLAID_SECRET, or neither.")
+        # A client ID alone is fine, because it is the same for Plaid's sandbox.
+        if self.plaid_production_secret.get_secret_value() and not self.plaid_client_id:
+            raise ValueError("PLAID_PRODUCTION_SECRET also needs PLAID_CLIENT_ID.")
         return self
 
     @property
     def can_connect_banks(self) -> bool:
         """Without Plaid's keys, accounts can only be added by hand and filled from files."""
-        return bool(self.plaid_client_id)
+        return bool(self.plaid_production_secret.get_secret_value())
 
 
 @lru_cache

@@ -3,6 +3,7 @@ import datetime as dt
 import io
 from decimal import Decimal
 
+from pydantic import SecretStr
 from sqlalchemy import delete, func, select, update
 
 from app.config import get_settings
@@ -28,7 +29,7 @@ def test_a_bank_connects_and_shows_transactions(signed_up, connect_bank):
 
 def test_no_bank_can_be_connected_without_plaids_keys(signed_up, monkeypatch):
     client = signed_up("ana@example.com")
-    monkeypatch.setattr(get_settings(), "plaid_client_id", "")
+    monkeypatch.setattr(get_settings(), "plaid_production_secret", SecretStr(""))
     assert not client.get("/api/connections").json()["can_connect"]
     assert client.post("/api/connections/link-token").status_code == 502
     body = {"public_token": "sample", "institution_name": "Sample Bank"}

@@ -1,13 +1,16 @@
 """Checks what is sent to Plaid and how its replies are read, without calling Plaid."""
 
 import json
+import traceback
 import uuid
 from decimal import Decimal
 
 import httpx
 import pytest
+from plaid.core.parse_error import ParsingError
 
-from app.bank import BankError, PlaidProvider
+from app.bank import BankError, PlaidProvider, _plaid_errors
+from app.config import Settings
 
 SYNC_REPLY = {
     "transactions_update_status": "HISTORICAL_UPDATE_COMPLETE",
@@ -60,7 +63,7 @@ def test_reads_a_sync_page():
     provider, requests = plaid(200, SYNC_REPLY)
     page = provider.sync_page("access-token", None)
 
-    assert requests[0].url == "https://sandbox.plaid.com/transactions/sync"
+    assert requests[0].url == "https://production.plaid.com/transactions/sync"
     sent = json.loads(requests[0].content)
     assert sent["access_token"] == "access-token"
     assert "cursor" not in sent
@@ -83,6 +86,24 @@ def test_asks_for_a_transactions_link_token():
     sent = json.loads(requests[0].content)
     assert sent["products"] == ["transactions"]
     assert sent["user"] == {"client_user_id": str(user_id)}
+
+
+def test_an_unreadable_reply_keeps_its_transactions_out_of_the_error():
+    with pytest.raises(BankError) as caught, _plaid_errors():
+        raise ParsingError(status_code=200, body=SYNC_REPLY)
+    assert str(caught.value) == "UNREADABLE_REPLY"
+    shown = "".join(traceback.format_exception(caught.value))
+    assert "WM SUPERCENTER" not in shown
+
+
+def test_the_sandbox_client_id_alone_connects_nothing(monkeypatch):
+    monkeypatch.delenv("PLAID_PRODUCTION_SECRET")
+    monkeypatch.setenv("PLAID_SECRET", "sandbox-secret")
+    assert not Settings().can_connect_banks
+    monkeypatch.delenv("PLAID_CLIENT_ID")
+    monkeypatch.setenv("PLAID_PRODUCTION_SECRET", "secret")
+    with pytest.raises(ValueError, match="PLAID_CLIENT_ID"):
+        Settings()
 
 
 def test_errors_carry_plaids_code_and_nothing_else():

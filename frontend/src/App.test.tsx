@@ -447,6 +447,14 @@ it("says what to do when the bank sign-in has expired", async () => {
   expect(await screen.findByText(/Sign-in expired/)).toBeVisible();
 });
 
+it("says that old test data no longer updates, and only offers to disconnect it", async () => {
+  fakeApi({ loggedIn: true, connected: true, status: "retired" });
+  open("/transactions");
+  expect(await screen.findByText(/Test data that no longer updates/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Disconnect Sample Bank" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Refresh Sample Bank" })).toBeNull();
+});
+
 it("only offers to connect a bank when that can work", async () => {
   fakeApi({ loggedIn: true, connected: true });
   open("/transactions");

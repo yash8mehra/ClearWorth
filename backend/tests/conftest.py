@@ -19,7 +19,7 @@ os.environ |= {
     "COOKIE_SECURE": "false",
     # Never sent anywhere, because the sample bank stands in for Plaid.
     "PLAID_CLIENT_ID": "test",
-    "PLAID_SECRET": "test",
+    "PLAID_PRODUCTION_SECRET": "test",
 }
 
 import pytest  # noqa: E402
@@ -30,6 +30,7 @@ from rq import SimpleWorker  # noqa: E402
 from rq.timeouts import TimerDeathPenalty  # noqa: E402
 from sqlalchemy import select, text  # noqa: E402
 
+from app.bank import PLAID  # noqa: E402
 from app.db import get_engine, system_session  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Account, BankConnection, Transaction, User  # noqa: E402
@@ -105,7 +106,7 @@ def add_transactions():
             connection = BankConnection(
                 id=uuid.uuid4(),
                 user_id=user_id,
-                provider="plaid",
+                provider=PLAID,
                 provider_item_id=str(uuid.uuid4()),
                 access_token_encrypted=b"",
                 institution_name="Test Bank",

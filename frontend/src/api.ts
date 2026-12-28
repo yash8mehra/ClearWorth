@@ -71,7 +71,7 @@ export type ImportInput = {
 /** Which accounts a report is about. Both null means all of them. */
 export type Scope = { accountId: string | null; purpose: Purpose | null };
 
-export type ConnectionStatus = "syncing" | "ok" | "needs_reconnect" | "error";
+export type ConnectionStatus = "syncing" | "ok" | "needs_reconnect" | "error" | "retired";
 
 export type Connection = {
   id: string;
