@@ -13,8 +13,9 @@ x-backend: &backend
     TOKEN_ENCRYPTION_KEYS: ${TOKEN_ENCRYPTION_KEYS:?Run python scripts/setup_env.py first}
     PLAID_CLIENT_ID: ${PLAID_CLIENT_ID:-}
     PLAID_SECRET: ${PLAID_SECRET:-}
-    # This setup is served over plain http on your own computer.
-    COOKIE_SECURE: "false"
+    # Off, because this setup is served over plain http on your own computer. Turn it on in
+    # .env for a public copy, which has https.
+    COOKIE_SECURE: ${COOKIE_SECURE:-false}
     # For each visitor's address. The browser tests raise them for their own copy.
     SIGNUPS_PER_HOUR: ${SIGNUPS_PER_HOUR:-20}
     DEMOS_PER_HOUR: ${DEMOS_PER_HOUR:-10}
@@ -73,7 +74,11 @@ services:
       api: { condition: service_healthy }
 
   web:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        # The public address, for link previews, the sitemap and robots.txt.
+        SITE_URL: ${SITE_URL:-http://localhost:8080}
     restart: unless-stopped
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

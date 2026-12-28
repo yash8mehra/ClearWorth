@@ -208,6 +208,43 @@ export type GoalInput = {
   target_date: string | null;
 };
 
+type SavedCommon = { name: string; start: string };
+/** Amounts are decimal strings, and null is the number that the loan math works out. */
+export type SavedChange =
+  | (SavedCommon & {
+      kind: "loan";
+      price: string | null;
+      down: string | null;
+      apr: string | null;
+      months: number | null;
+      payment: string | null;
+      running: string;
+    })
+  | (SavedCommon & { kind: "income"; before: string; after: string })
+  | (SavedCommon & {
+      kind: "money";
+      direction: "in" | "out";
+      amount: string;
+      repeat: "once" | "month" | "year";
+      end: string | null;
+    });
+
+export type ScenarioInput = { name: string; changes: SavedChange[] };
+export type Scenario = ScenarioInput & { id: string };
+
+/** Null follows the bank data. The last three are yearly, in percent. */
+export type SavedAssumptions = {
+  balance: string | null;
+  income: string | null;
+  spending: string | null;
+  other: string | null;
+  savings_rate: string;
+  income_growth: string;
+  spending_growth: string;
+};
+
+export type WhatIf = { scenarios: Scenario[]; assumptions: SavedAssumptions };
+
 /** Starts the cache key of everything worked out from transactions, so one call reloads it all. */
 export const BANK_DATA = "bank-data";
 
@@ -262,6 +299,9 @@ function filterQuery(filter: TransactionFilter): URLSearchParams {
 const today = () => `today=${isoDate(new Date())}`;
 
 export const api = {
+  /** Adds one to a page's count for today. Nothing about the visitor is sent along. */
+  countVisit: (page: string) => request<void>("POST", "/visits", { page }),
+
   /** Null when nobody is logged in. */
   me: () => request<User | null>("GET", "/auth/me"),
   tryDemo: () => request<User>("POST", "/auth/demo"),
@@ -316,4 +356,13 @@ export const api = {
   changeGoal: (id: string, goal: GoalInput) =>
     request<Goal>("PUT", `/goals/${id}?${today()}`, goal),
   deleteGoal: (id: string) => request<void>("DELETE", `/goals/${id}`),
+
+  whatIf: () => request<WhatIf>("GET", "/what-if"),
+  setAssumptions: (assumptions: SavedAssumptions) =>
+    request<void>("PUT", "/what-if/assumptions", assumptions),
+  addScenario: (scenario: ScenarioInput) =>
+    request<Scenario>("POST", "/what-if/scenarios", scenario),
+  changeScenario: (id: string, scenario: ScenarioInput) =>
+    request<Scenario>("PUT", `/what-if/scenarios/${id}`, scenario),
+  deleteScenario: (id: string) => request<void>("DELETE", `/what-if/scenarios/${id}`),
 };

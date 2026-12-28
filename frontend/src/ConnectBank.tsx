@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { usePlaidLink } from "react-plaid-link";
 
 import { api, type Connections } from "./api";
+import { say } from "./Toasts";
 
 type Props = { provider: Connections["provider"]; secondary?: boolean };
 
@@ -11,7 +12,10 @@ export function ConnectBank({ provider, secondary = false }: Props) {
   const connect = useMutation({
     mutationFn: ({ publicToken, bank }: { publicToken: string; bank: string }) =>
       api.connect(publicToken, bank),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["connections"] }),
+    onSuccess: async (_, { bank }) => {
+      await queryClient.invalidateQueries({ queryKey: ["connections"] });
+      say(`Connected ${bank}.`);
+    },
   });
   const start = useMutation({
     mutationFn: api.linkToken,

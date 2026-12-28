@@ -8,7 +8,18 @@ from sqlalchemy import text
 from app.config import get_settings
 from app.db import system_session
 from app.queue import get_redis
-from app.routes import auth, budgets, connections, demo, goals, outlook, reports, transactions
+from app.routes import (
+    auth,
+    budgets,
+    connections,
+    demo,
+    goals,
+    outlook,
+    reports,
+    transactions,
+    visits,
+    what_if,
+)
 
 docs = get_settings().api_docs
 app = FastAPI(
@@ -25,6 +36,8 @@ app.include_router(reports.router)
 app.include_router(outlook.router)
 app.include_router(budgets.router)
 app.include_router(goals.router)
+app.include_router(what_if.router)
+app.include_router(visits.router)
 
 
 def _from_another_site(request: Request) -> bool:

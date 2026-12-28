@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 
 import { api, type Budget, type MonthSummary } from "./api";
 import { category, money } from "./format";
+import { say } from "./Toasts";
 
 type Props = { month: MonthSummary; currency: string | null };
 
@@ -55,7 +56,10 @@ function BudgetRow({ budget, spent, currency, onEdit }: RowProps) {
   const queryClient = useQueryClient();
   const remove = useMutation({
     mutationFn: () => api.removeBudget(budget.category),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["budgets"] }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["budgets"] });
+      say(`Removed the ${category(budget.category)} budget.`);
+    },
   });
   const name = category(budget.category);
   const limit = Number(budget.limit);
@@ -107,8 +111,9 @@ function BudgetForm({ budget, categories, onDone }: FormProps) {
   const queryClient = useQueryClient();
   const save = useMutation({
     mutationFn: ({ name, limit }: { name: string; limit: string }) => api.setBudget(name, limit),
-    onSuccess: async () => {
+    onSuccess: async (_, { name }) => {
       await queryClient.invalidateQueries({ queryKey: ["budgets"] });
+      say(`Saved the ${category(name)} budget.`);
       onDone?.();
     },
   });

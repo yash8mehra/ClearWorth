@@ -255,7 +255,7 @@ export function usePicker(count: number, start: number, stepAt: (x: number) => n
 }
 
 /** Lines the graph up with the page's text, while its water runs to the edge of the screen. */
-function gutter(width: number): number {
+export function gutter(width: number): number {
   const edge = width < 640 ? 20 : Math.max(32, (width - 1200) / 2);
   return edge + (width < 640 ? 44 : 60);
 }

@@ -3,7 +3,7 @@
 import unicodedata
 from typing import Annotated
 
-from pydantic import AfterValidator
+from pydantic import AfterValidator, StringConstraints
 
 
 def without_control_characters(text: str) -> str:
@@ -14,3 +14,9 @@ def without_control_characters(text: str) -> str:
 
 
 PlainText = Annotated[str, AfterValidator(without_control_characters)]
+# What people call their goals and plans.
+ShortName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=60),
+    AfterValidator(without_control_characters),
+]

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, BANK_DATA, type Connection } from "./api";
 import { money } from "./format";
+import { say } from "./Toasts";
 
 type Props = {
   connection: Connection;
@@ -30,6 +31,7 @@ export function ConnectionPanel({ connection, selectedId, onSelect }: Props) {
     onSuccess: async () => {
       await reload();
       await queryClient.invalidateQueries({ queryKey: [BANK_DATA] });
+      say(`Disconnected ${bank} and deleted its transactions.`);
     },
   });
   const bank = connection.institution_name;

@@ -6,6 +6,7 @@ import { api, BANK_DATA, type Goal, type GoalAccount, type GoalInput } from "./a
 import { isoDate, money } from "./format";
 import { addUp, nextStep, percentSaved } from "./goals";
 import { ICON } from "./icons";
+import { say } from "./Toasts";
 
 const LARGEST = "9999999.99";
 
@@ -132,7 +133,10 @@ function GoalCard({ goal, focused, onEdit }: CardProps) {
   const queryClient = useQueryClient();
   const remove = useMutation({
     mutationFn: () => api.deleteGoal(goal.id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [BANK_DATA, "goals"] }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: [BANK_DATA, "goals"] });
+      say(`Deleted ${goal.name}.`);
+    },
   });
 
   function onDelete() {
@@ -205,6 +209,7 @@ function GoalForm({ goal, accounts, onDone }: FormProps) {
     mutationFn: (input: GoalInput) => (goal ? api.changeGoal(goal.id, input) : api.addGoal(input)),
     onSuccess: async ({ name }) => {
       await queryClient.invalidateQueries({ queryKey: [BANK_DATA, "goals"] });
+      if (goal) say(`Saved ${name}.`);
       onDone(name);
     },
   });

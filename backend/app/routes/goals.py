@@ -2,16 +2,15 @@ import datetime as dt
 import uuid
 from collections import Counter
 from decimal import Decimal
-from typing import Annotated
 
 from fastapi import APIRouter, HTTPException
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db import user_session
-from app.fields import without_control_characters
+from app.fields import ShortName
 from app.goals import ZERO, progress
 from app.models import Account, Goal, Transaction
 from app.routes.auth import CurrentUser
@@ -60,11 +59,7 @@ class GoalsOut(BaseModel):
 
 
 class GoalIn(BaseModel):
-    name: Annotated[
-        str,
-        StringConstraints(strip_whitespace=True, min_length=1, max_length=60),
-        AfterValidator(without_control_characters),
-    ]
+    name: ShortName
     target: Decimal = Field(gt=0, max_digits=9, decimal_places=2)
     # Ignored when an account is followed.
     saved: Decimal = Field(default=ZERO, ge=0, max_digits=9, decimal_places=2)

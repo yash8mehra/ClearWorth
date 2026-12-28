@@ -1,27 +1,37 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChartColumn, House, List, LogOut, Target, TrendingUp } from "lucide-react";
+import { ChartColumn, House, List, LogOut, Split, Target, TrendingUp } from "lucide-react";
 import { useEffect } from "react";
 import { Navigate, NavLink, Route, Routes } from "react-router";
 
 import { api, BANK_DATA, type Connections, type User } from "./api";
 import { ConnectBank } from "./ConnectBank";
+import { Footer } from "./Footer";
 import { ForecastPage } from "./ForecastPage";
 import { GoalsGlance } from "./GoalsGlance";
 import { GoalsPage, useGoals } from "./GoalsPage";
 import { ICON } from "./icons";
 import { LedgerPreview } from "./LedgerPreview";
 import { Logo } from "./Logo";
+import { NotFound } from "./NotFound";
 import { Overview } from "./Overview";
+import { APP_PATHS } from "./site";
 import { SpendingPage } from "./SpendingPage";
+import { Toasts } from "./Toasts";
 import { TransactionsPage } from "./TransactionsPage";
+import { WhatIfPage } from "./WhatIfPage";
 
 const PAGES = [
   { to: "/", name: "Overview", Icon: House, always: true },
   { to: "/spending", name: "Spending", Icon: ChartColumn },
   { to: "/forecast", name: "Forecast", Icon: TrendingUp },
+  { to: "/what-if", name: "What if", Icon: Split, always: true },
   { to: "/goals", name: "Goals", Icon: Target, always: true },
   { to: "/transactions", name: "Transactions", Icon: List },
 ];
+
+const LOGGED_IN_ALREADY = ["/login", "/signup"].map((path) => (
+  <Route key={path} path={path} element={<Navigate to="/" replace />} />
+));
 
 export function HomePage({ user }: { user: User }) {
   const queryClient = useQueryClient();
@@ -86,9 +96,14 @@ export function HomePage({ user }: { user: User }) {
       {data && !connected && (
         <Routes>
           <Route path="/" element={<Welcome provider={data.provider} />} />
-          {/* Goals can be kept by hand, so they don't need a bank. */}
+          {/* Goals and plans can be kept by hand, so they don't need a bank. */}
           <Route path="/goals" element={<GoalsPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="/what-if" element={<WhatIfPage connections={[]} />} />
+          {APP_PATHS.map((path) => (
+            <Route key={path} path={path} element={<Navigate to="/" replace />} />
+          ))}
+          {LOGGED_IN_ALREADY}
+          <Route path="*" element={<NotFound />} />
         </Routes>
       )}
 
@@ -97,11 +112,15 @@ export function HomePage({ user }: { user: User }) {
           <Route path="/" element={<Overview connections={data.connections} />} />
           <Route path="/spending" element={<SpendingPage connections={data.connections} />} />
           <Route path="/forecast" element={<ForecastPage />} />
+          <Route path="/what-if" element={<WhatIfPage connections={data.connections} />} />
           <Route path="/goals" element={<GoalsPage />} />
           <Route path="/transactions" element={<TransactionsPage {...data} />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          {LOGGED_IN_ALREADY}
+          <Route path="*" element={<NotFound />} />
         </Routes>
       )}
+      <Footer />
+      <Toasts />
     </>
   );
 }

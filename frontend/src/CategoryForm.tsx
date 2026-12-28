@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 
 import { api, BANK_DATA, type Transaction } from "./api";
 import { category } from "./format";
+import { say } from "./Toasts";
 
 /** Moves a transaction, or everything from its merchant, to another category. */
 export function CategoryForm({ item, onDone }: { item: Transaction; onDone: () => void }) {
@@ -15,8 +16,9 @@ export function CategoryForm({ item, onDone }: { item: Transaction; onDone: () =
   const save = useMutation({
     mutationFn: ({ name, whole }: { name: string; whole: boolean }) =>
       api.setCategory(item.id, name || null, whole),
-    onSuccess: async () => {
+    onSuccess: async ({ changed }) => {
       await queryClient.invalidateQueries({ queryKey: [BANK_DATA] });
+      say(changed === 1 ? "Changed 1 transaction." : `Changed ${changed} transactions.`);
       onDone();
     },
   });

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { region, signUpWithBank } from "./helpers";
 
-const PAGES = ["/", "/spending", "/forecast", "/goals", "/transactions"];
+const PAGES = ["/", "/spending", "/forecast", "/what-if", "/goals", "/transactions"];
 
 test("no page breaks the content policy or logs an error", async ({ page }) => {
   const problems: string[] = [];
@@ -26,6 +26,45 @@ test("the site sends its protective headers", async ({ request }) => {
   expect(api["cache-control"]).toBe("no-store");
   for (const headers of [site, api]) expect(headers["x-content-type-options"]).toBe("nosniff");
   expect((await request.get("/api/docs")).status()).toBe(404);
+});
+
+test("public pages say what they are, and wrong addresses are a 404", async ({ request, page }) => {
+  for (const [path, title] of [
+    ["/", "ClearWorth: see how deep your money runs"],
+    ["/login", "Log in | ClearWorth"],
+    ["/signup", "Create an account | ClearWorth"],
+    ["/privacy", "Privacy policy | ClearWorth"],
+    ["/terms", "Terms and conditions | ClearWorth"],
+  ] as const) {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(200);
+    const html = await response.text();
+    expect(html).toContain(`<title>${title}</title>`);
+    expect(html.match(/<meta name="description"/g), path).toHaveLength(1);
+    expect(html).toContain("/preview.png");
+  }
+  expect((await request.get("/spending")).status()).toBe(200);
+  expect((await request.get("/assets/missing.js")).status()).toBe(404);
+  expect(await (await request.get("/robots.txt")).text()).toContain("Sitemap: http");
+  expect(await (await request.get("/sitemap.xml")).text()).toContain("/privacy</loc>");
+
+  expect((await page.goto("/no-such-page"))?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "This page drifted off" })).toBeVisible();
+  await page.getByRole("link", { name: "Back to ClearWorth" }).click();
+  await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
+});
+
+test("a public copy only answers over https", async ({ request }) => {
+  const plain = await request.get("/privacy?from=mail", {
+    headers: { "X-Forwarded-Proto": "http" },
+    maxRedirects: 0,
+  });
+  expect(plain.status()).toBe(301);
+  expect(plain.headers()["location"]).toMatch(/^https:\/\/[^/]+\/privacy\?from=mail$/);
+  const secure = await request.get("/privacy", { headers: { "X-Forwarded-Proto": "https" } });
+  expect(secure.headers()["strict-transport-security"]).toBe("max-age=31536000");
+  // Your own computer has no https, so it must not be told to insist on it.
+  expect((await request.get("/")).headers()["strict-transport-security"]).toBeUndefined();
 });
 
 test("another website can't log a visitor in", async ({ page, context, baseURL }) => {
@@ -53,6 +92,10 @@ test.describe("on a small phone", () => {
       ]);
       expect(content, what).toBeLessThanOrEqual(screen!);
     };
+    for (const path of ["/login", "/signup", "/privacy", "/terms", "/no-such-page"]) {
+      await page.goto(path);
+      await fits(path);
+    }
     await signUpWithBank(page);
     for (const path of PAGES) {
       await page.goto(path);

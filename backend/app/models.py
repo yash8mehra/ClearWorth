@@ -12,6 +12,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # Demo accounts end with this. Nobody can sign up with such an address.
@@ -162,3 +163,36 @@ class Goal(Base):
     currency: Mapped[str | None]
     target_date: Mapped[dt.date | None]
     created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class Scenario(Base):
+    """A what-if: changes someone is thinking about. Nothing else reads these."""
+
+    __tablename__ = "scenarios"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str]
+    # Checked by routes/what_if.py, which also describes what is in it.
+    changes: Mapped[list[dict]] = mapped_column(JSONB)
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class PlanAssumptions(Base):
+    """What every scenario starts from. An amount left at null follows the bank data."""
+
+    __tablename__ = "plan_assumptions"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    balance: Mapped[Decimal | None]
+    income: Mapped[Decimal | None]
+    spending: Mapped[Decimal | None]
+    other: Mapped[Decimal | None]
+    # Yearly, in percent.
+    savings_rate: Mapped[Decimal] = mapped_column(Numeric(6, 3))
+    income_growth: Mapped[Decimal] = mapped_column(Numeric(6, 3))
+    spending_growth: Mapped[Decimal] = mapped_column(Numeric(6, 3))

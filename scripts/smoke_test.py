@@ -52,8 +52,11 @@ assert len(call("GET", "/api/reports/forecast")["months"]) == 3, "Nothing was pr
 assert call("GET", "/api/reports/upcoming")["bills"], "No upcoming bills were found"
 call("PUT", "/api/budgets/FOOD_AND_DRINK", {"limit": "400"})
 assert call("GET", "/api/budgets")["budgets"], "The budget was not saved"
+change = {"kind": "income", "name": "Job", "start": "2030-01-01", "before": "3000", "after": "2800"}
+call("POST", "/api/what-if/scenarios", {"name": "New job", "changes": [change]})
+assert call("GET", "/api/what-if")["scenarios"], "The scenario was not saved"
 call("POST", "/api/auth/logout")
 assert call("POST", "/api/auth/demo")["demo"], "The demo account did not open"
 print(f"Signed up, connected the demo bank, got {found} transactions on the first page,")
 print(f"{len(months)} months of reports, {len(points)} days of balances, 3 predicted months,")
-print("a saved budget and a demo account.")
+print("a saved budget, a saved scenario and a demo account.")

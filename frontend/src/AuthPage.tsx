@@ -3,7 +3,9 @@ import type { FormEvent } from "react";
 import { Link } from "react-router";
 
 import { api } from "./api";
+import { Footer } from "./Footer";
 import { Logo } from "./Logo";
+import { PUBLIC_PAGES } from "./site";
 import { WaterPreview } from "./WaterPreview";
 
 const TEXT = {
@@ -48,62 +50,72 @@ export function AuthPage({ mode }: { mode: "signup" | "login" }) {
   }
 
   return (
-    <main className="auth">
-      <section className="auth-intro">
-        <Logo />
-        <div>
-          <p className="auth-pitch">See how deep your money runs</p>
-          <p className="on-dark">
-            Every account as one level that rises with each paycheck, falls with each bill, and
-            carries on into next month.
+    <>
+      <main className="auth">
+        <title>{PUBLIC_PAGES[mode].title}</title>
+        <section className="auth-intro">
+          <Logo />
+          <div>
+            <p className="auth-pitch">See how deep your money runs</p>
+            <p className="on-dark">
+              Every account as one level that rises with each paycheck, falls with each bill, and
+              carries on into next month.
+            </p>
+          </div>
+          <WaterPreview />
+        </section>
+        <form className="auth-form" onSubmit={onSubmit}>
+          <h1>{text.heading}</h1>
+          <label>
+            Email
+            <input name="email" type="email" autoComplete="email" required autoFocus />
+          </label>
+          <label>
+            Password
+            <input
+              name="password"
+              type="password"
+              autoComplete={mode === "signup" ? "new-password" : "current-password"}
+              minLength={mode === "signup" ? 10 : undefined}
+              maxLength={128}
+              aria-describedby={text.passwordHint ? "password-hint" : undefined}
+              required
+            />
+          </label>
+          {text.passwordHint && (
+            <p className="hint" id="password-hint">
+              {text.passwordHint}
+            </p>
+          )}
+          {mode === "signup" && (
+            <p className="hint">
+              By creating an account you agree to the <Link to="/terms">terms</Link> and the{" "}
+              <Link to="/privacy">privacy policy</Link>.
+            </p>
+          )}
+          {error && (
+            <p className="error" role="alert">
+              {error.message}
+            </p>
+          )}
+          <button className="button" disabled={submit.isPending}>
+            {text.action}
+          </button>
+          <button
+            className="button button-secondary"
+            type="button"
+            disabled={demo.isPending}
+            onClick={() => demo.mutate()}
+          >
+            Try a demo account
+          </button>
+          <p className="hint">Two years of made-up transactions, with no sign-up</p>
+          <p className="auth-other">
+            {text.other} <Link to={text.otherPath}>{text.otherLink}</Link>
           </p>
-        </div>
-        <WaterPreview />
-      </section>
-      <form className="auth-form" onSubmit={onSubmit}>
-        <h1>{text.heading}</h1>
-        <label>
-          Email
-          <input name="email" type="email" autoComplete="email" required autoFocus />
-        </label>
-        <label>
-          Password
-          <input
-            name="password"
-            type="password"
-            autoComplete={mode === "signup" ? "new-password" : "current-password"}
-            minLength={mode === "signup" ? 10 : undefined}
-            maxLength={128}
-            aria-describedby={text.passwordHint ? "password-hint" : undefined}
-            required
-          />
-        </label>
-        {text.passwordHint && (
-          <p className="hint" id="password-hint">
-            {text.passwordHint}
-          </p>
-        )}
-        {error && (
-          <p className="error" role="alert">
-            {error.message}
-          </p>
-        )}
-        <button className="button" disabled={submit.isPending}>
-          {text.action}
-        </button>
-        <button
-          className="button button-secondary"
-          type="button"
-          disabled={demo.isPending}
-          onClick={() => demo.mutate()}
-        >
-          Try a demo account
-        </button>
-        <p className="hint">Two years of made-up transactions, with no sign-up</p>
-        <p className="auth-other">
-          {text.other} <Link to={text.otherPath}>{text.otherLink}</Link>
-        </p>
-      </form>
-    </main>
+        </form>
+      </main>
+      <Footer />
+    </>
   );
 }

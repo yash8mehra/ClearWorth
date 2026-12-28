@@ -11,12 +11,15 @@ import type {
   Forecast,
   Goal,
   Recurring,
+  Scenario,
   Summary,
   Tip,
   Transaction,
   Upcoming,
 } from "./api";
 import { App } from "./App";
+// The app loads this after logging in. Loading it here keeps that wait out of the first test.
+import "./HomePage";
 
 const checking = {
   id: "acc",
@@ -194,6 +197,7 @@ function fakeApi({
   prediction = forecast,
   report = summary,
   goals = [] as Goal[],
+  scenarios = [] as Scenario[],
 } = {}) {
   let user = loggedIn ? { email: "ana@example.com", demo: false } : null;
   const bank: Connection = {
@@ -205,6 +209,15 @@ function fakeApi({
   };
   const connections = connected ? [bank] : [];
   let budgets: Budget[] = [{ category: "FOOD_AND_DRINK", limit: "400.00" }];
+  let assumptions = {
+    balance: null,
+    income: null,
+    spending: null,
+    other: null,
+    savings_rate: "0",
+    income_growth: "0",
+    spending_growth: "0",
+  };
   const calls: string[] = [];
   const bodies: unknown[] = [];
   const reply = (code: number, body?: unknown) =>
@@ -212,6 +225,8 @@ function fakeApi({
 
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const path = url.split("?")[0]!;
+    // Every page adds to its own count, which is beside the point of these tests.
+    if (path === "/api/visits") return reply(204);
     calls.push(`${init.method} ${url}`);
     switch (`${init.method} ${path}`) {
       case "GET /api/auth/me":
@@ -263,6 +278,21 @@ function fakeApi({
         return reply(409, { detail: "Another goal already follows that account." });
       case "DELETE /api/goals/trip":
         goals = goals.filter((goal) => goal.id !== "trip");
+        return reply(204);
+      case "GET /api/what-if":
+        return reply(200, { scenarios, assumptions });
+      case "PUT /api/what-if/assumptions":
+        assumptions = JSON.parse(String(init.body));
+        bodies.push(assumptions);
+        return reply(204);
+      case "POST /api/what-if/scenarios": {
+        const body = JSON.parse(String(init.body));
+        bodies.push(body);
+        scenarios = [...scenarios, { ...body, id: `s${scenarios.length}` }];
+        return reply(201, scenarios.at(-1));
+      }
+      case "DELETE /api/what-if/scenarios/s0":
+        scenarios = scenarios.slice(1);
         return reply(204);
       case "GET /api/budgets":
         return reply(200, { budgets, categories: ["FOOD_AND_DRINK", "TRAVEL"] });
@@ -599,4 +629,127 @@ it("keeps goals in reach without a bank", async () => {
   expect(screen.queryByRole("link", { name: "Spending" })).toBeNull();
   await user.click(screen.getByRole("link", { name: "Goals" }));
   expect(await region("Summer trip")).toBeTruthy();
+});
+
+it("asks for what the bank data can't say, then plans a purchase with a loan", async () => {
+  // The balances only cover one full month, which is too short for an average.
+  const calls = fakeApi({ loggedIn: true, connected: true, goals: [trip] });
+  const user = open("/what-if");
+  expect(await screen.findByText(/work out your monthly income and monthly spending/)).toBeVisible();
+  const label = (name: string) => screen.getByLabelText(name);
+  await user.type(label("Income a month"), "3,000");
+  await user.type(label("Spending a month"), "2500");
+  // 1,290 today, and 500 left over in each of 36 months.
+  expect(screen.getAllByText("$19,290.00")[0]).toBeVisible();
+
+  await user.click(screen.getByRole("button", { name: "Buy something with a loan" }));
+  await user.type(label("Price"), "30,000");
+  await user.type(label("APR, in %"), "7");
+  expect(screen.getByText(/^Fill in all but one of these: term and monthly payment/)).toBeVisible();
+  await user.type(label("Loan term, in months"), "60");
+  expect(screen.getByText("Worked out: $594.04")).toBeVisible();
+  expect(screen.getByText("You'd have $594.04 less per month")).toBeVisible();
+  expect(screen.getByText(/^You'd run out of money/)).toBeVisible();
+
+  await user.type(label("Monthly payment"), "100");
+  expect(screen.getByText(/would never pay this loan off/)).toBeVisible();
+  expect(screen.queryByText("You'd have $594.04 less per month")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Save scenario" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("Finish or remove the changes");
+  await user.clear(label("Monthly payment"));
+  await user.type(label("Name of this scenario"), "Car");
+  await user.click(screen.getByRole("button", { name: "Save scenario" }));
+  expect(await screen.findByText("Saved")).toBeVisible();
+  expect(calls.bodies.at(-1)).toMatchObject({
+    name: "Car",
+    changes: [{ kind: "loan", price: "30000", down: "0", apr: "7", months: 60, payment: null }],
+  });
+  // Nothing but the scenario was sent anywhere.
+  expect(calls.filter((call) => !call.startsWith("GET"))).toEqual([
+    "POST /api/what-if/scenarios",
+  ]);
+
+  await user.click(screen.getByRole("button", { name: "Save assumptions" }));
+  await vi.waitFor(() =>
+    expect(calls.bodies.at(-1)).toMatchObject({ balance: null, income: "3000", spending: "2500" }),
+  );
+});
+
+it("keeps an unsaved what-if while visiting another page, and compares saved ones", async () => {
+  const job = { kind: "income", name: "New job", start: "2026-01-01" } as const;
+  fakeApi({
+    loggedIn: true,
+    scenarios: [
+      { id: "s0", name: "Less pay", changes: [{ ...job, before: "3000", after: "2700" }] },
+      { id: "s1", name: "More pay", changes: [{ ...job, before: "3000", after: "3200" }] },
+    ],
+  });
+  const user = open("/what-if");
+  await user.type(await screen.findByLabelText("Balance today"), "1000");
+  await user.type(screen.getByLabelText("Income a month"), "3000");
+  await user.type(screen.getByLabelText("Spending a month"), "2500");
+  const compare = within(screen.getByRole("region", { name: "Compare your scenarios" }));
+  expect(compare.getByRole("row", { name: /Less pay -\$300.00 \$8,200 \$1,200 \$0/ })).toBeVisible();
+  expect(compare.getByRole("row", { name: /More pay \+\$200.00 \$26,200 \$1,700 \$0/ })).toBeVisible();
+
+  await user.click(compare.getByRole("button", { name: "Less pay" }));
+  expect(screen.getByText("You'd have $300.00 less per month")).toBeVisible();
+  await user.clear(screen.getByLabelText("Take-home pay a month after"));
+  await user.type(screen.getByLabelText("Take-home pay a month after"), "2600");
+  await user.click(screen.getByRole("link", { name: "Goals" }));
+  await user.click(await screen.findByRole("link", { name: "What if" }));
+  expect(await screen.findByText("You'd have $400.00 less per month")).toBeVisible();
+  expect(screen.getByText("Not saved yet")).toBeVisible();
+
+  // Opening another one asks first, because this one isn't saved.
+  const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+  await user.selectOptions(screen.getByLabelText("Scenario"), "More pay");
+  expect(screen.getByText("You'd have $400.00 less per month")).toBeVisible();
+  await user.selectOptions(screen.getByLabelText("Scenario"), "More pay");
+  expect(screen.getByText("You'd have $200.00 more per month")).toBeVisible();
+  await user.selectOptions(screen.getByLabelText("Scenario"), "Less pay");
+  await user.click(screen.getByRole("button", { name: "Delete" }));
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Less pay" })).toBeNull());
+  expect(screen.getByText("Build a scenario")).toBeVisible();
+  confirm.mockRestore();
+});
+
+it("says so when a page doesn't exist, logged in or not", async () => {
+  fakeApi();
+  open("/no-such-page");
+  expect(await screen.findByText("This page drifted off")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Log in" })).toBeVisible();
+
+  cleanup();
+  fakeApi({ loggedIn: true, connected: true });
+  open("/no-such-page");
+  expect(await screen.findByText("This page drifted off")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Spending" })).toBeVisible();
+});
+
+it("sends a page that needs an account to the login", async () => {
+  fakeApi();
+  open("/spending");
+  expect(await screen.findByRole("heading", { name: "Log in" })).toBeVisible();
+});
+
+it("opens the legal pages from the footer, and the logo leads home", async () => {
+  fakeApi();
+  const user = open("/login");
+  const footer = within(await screen.findByRole("contentinfo"));
+  expect(footer.getByText(`© ${new Date().getFullYear()} ClearWorth`)).toBeVisible();
+  await user.click(footer.getByRole("link", { name: "Terms" }));
+  expect(screen.getByRole("heading", { name: "Terms and conditions" })).toBeVisible();
+  await user.click(screen.getByRole("link", { name: "Privacy" }));
+  expect(screen.getByRole("heading", { name: "Privacy policy" })).toBeVisible();
+  await user.click(screen.getByRole("link", { name: "ClearWorth" }));
+  expect(await screen.findByRole("heading", { name: "Log in" })).toBeVisible();
+});
+
+it("confirms a change that was saved", async () => {
+  fakeApi({ loggedIn: true, connected: true });
+  const user = open("/spending");
+  const budgets = await region("Budgets");
+  await user.click(await budgets.findByRole("button", { name: "Remove Food and drink budget" }));
+  expect(await screen.findByText("Removed the Food and drink budget.")).toBeVisible();
 });

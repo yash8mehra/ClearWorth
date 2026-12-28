@@ -5,6 +5,7 @@ A personal finance website. Sign up, connect a bank through [Plaid](https://plai
 - **Overview:** your balance on every day as the level of a lake, with ranges, one account at a time, and the next 30 days predicted. Below it are the money left until payday, the bills on their way, and things worth a look, such as a price rise. A summary says what was spent, what came in, what was saved and how your goals are going, for this month, last month or 12 months.
 - **Spending:** this month against your usual one, spending by category, budgets, and the bills and subscriptions it found.
 - **Forecast:** spending in the next 3 months with a likely range, and how close the same prediction was in past months.
+- **What if:** a planner for changes you are thinking about, such as buying a car with a loan, a job that pays less, or a new cost. It shows your balance, an ordinary month and your goals next to where you are heading now. Changes can be combined, saved and compared.
 - **Goals:** what you are saving for, how far along each goal is, and what to put aside a month to get there in time.
 - **Transactions:** search, filter, fix a category for one charge or a whole merchant, and download a CSV.
 
@@ -68,6 +69,12 @@ flowchart LR
 
 **Saving goals.** A goal either follows the balance of one bank account, or you type in what you have saved. Only one goal can follow an account, so the same dollar never counts twice. The monthly amount is what is still missing divided by the months left, counting a month that has started as a whole one. When a bank is disconnected, a goal that followed one of its accounts keeps the last balance.
 
+**What-ifs.** The current path is today's balance plus an average month, from as many as 6 full months, repeated. A scenario adds its changes to that, month by month. Every number behind it can be seen and replaced, and with fewer than 3 full months of history the page asks for them instead of guessing. Yearly raises, price rises and interest on savings start at zero. The page also runs the same method on your past and says how far off it was.
+
+For a loan, any one of the price, down payment, APR, term and monthly payment can be left empty and is worked out from the others. Numbers that contradict each other, or a payment that would never pay the loan off, are pointed out and left out of the results. Payments are whole cents, and the last one settles what rounding left. The balance is money only, so it leaves out what the car would be worth.
+
+The math runs in the browser, in `loan.ts` and `whatif.ts`, so that results follow every key press. Scenarios are kept in tables of their own, and nothing on the page writes to accounts, transactions, budgets or goals.
+
 **Recurring bills.** Charges from one company count as recurring when they arrive weekly, every two weeks, monthly or every three months. Only the latest unbroken run of charges matters, so a paused subscription comes back. A monthly bill needs three charges, or more when the price swings or the company also has charges that don't fit. One that stops arriving drops off the list.
 
 **Past balances.** Banks only report today's balance. Each earlier day is worked out by undoing the transactions after it. When an account's transactions can't add up to its balance, the graph leaves it out and names it rather than drawing a wrong line.
@@ -85,6 +92,23 @@ Across 12 simulated demo accounts with 12 months each, next month's spending was
 **Secrets.** Bank access tokens are encrypted before they are stored, and the encryption key can be rotated. Passwords are hashed with Argon2. Login sessions use a cookie that scripts can't read, and only a hash of it is stored. ClearWorth never sees a bank password, because Plaid handles the bank sign-in.
 
 **Other protections.** Requests that change something are refused when they come from another website. Logging in, signing up and calls to the bank are limited. A content security policy only lets the site's own scripts and Plaid's run. Search terms, names and amounts stay out of the logs, and browsers are told not to keep copies of the answers. The website's container can reach the API, but not the database or the queue. CI fails when a library has a known vulnerability.
+
+**Public pages.** The build writes a separate HTML file for each page that anyone can open, with its own title, description and link preview, because search engines and chat apps don't wait for scripts. The list is in `frontend/src/site.ts`, and `sitemap.xml` and `robots.txt` come from it too. Any other address is a real 404.
+
+**Visit counts.** Opening a page adds one to that page's number for the day in Redis. Nothing about the visitor is kept, so there is no analytics company and no cookie banner. See the last 30 days with:
+
+```
+docker compose exec api python -m app.visits
+```
+
+## Put it online
+
+A public copy needs a proxy or host in front of it that handles https and sends `X-Forwarded-Proto`. Visitors who arrive over http are then sent to https. Set these in `.env`:
+
+- `SITE_URL`: the public address, such as `https://clearworth.example`. It goes into link previews and the sitemap when the website is built.
+- `COOKIE_SECURE=true`: only send the login cookie over https.
+
+To show a contact email in the footer and on the legal pages, fill in `CONTACT_EMAIL` in `frontend/src/site.ts`. Until then they link to this project's issues.
 
 ## Test it
 
