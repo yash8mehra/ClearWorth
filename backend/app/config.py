@@ -16,6 +16,12 @@ class Settings(BaseSettings):
 
     cookie_secure: bool = True
     session_days: int = 14
+    # Interactive API documentation. Off by default, because it runs scripts from a CDN.
+    api_docs: bool = False
+
+    # For each visitor's address.
+    signups_per_hour: int = 20
+    demos_per_hour: int = 10
 
     plaid_client_id: str = ""
     plaid_secret: SecretStr = SecretStr("")

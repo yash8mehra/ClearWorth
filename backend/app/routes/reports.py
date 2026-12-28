@@ -12,9 +12,9 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select
 
-from app.categories import category_name, kind
+from app.categories import SAVINGS_ACCOUNTS, category_name, kind
 from app.db import user_session
-from app.models import Transaction
+from app.models import Account, Transaction
 from app.recurring import Charge, find_recurring
 from app.routes.auth import CurrentUser
 
@@ -55,6 +55,8 @@ class MonthOut(BaseModel):
     # accounted for.
     not_counted_in: Decimal
     not_counted_out: Decimal
+    # What went into savings accounts, minus what came out. Null without such an account.
+    to_savings: Decimal | None
 
 
 class SummaryOut(BaseModel):
@@ -103,6 +105,11 @@ def summary(user: CurrentUser, today: Today) -> SummaryOut:
     start = _month_before(this_month, MONTHS_SHOWN - 1)
     # Transactions can be dated a day ahead of the visitor, which could start a new month.
     end = _month_before(this_month, -1)
+    savings = select(Account.id).where(
+        Account.user_id == user.id,
+        Account.type == "depository",
+        Account.subtype.in_(SAVINGS_ACCOUNTS),
+    )
     # Grouped under these names, so that Postgres sees each expression only once.
     rows_by_kind = (
         select(
@@ -111,6 +118,7 @@ def summary(user: CurrentUser, today: Today) -> SummaryOut:
             kind().label("kind"),
             category_name().label("category"),
             Transaction.amount,
+            Transaction.account_id.in_(savings).label("in_savings"),
         )
         .where(Transaction.user_id == user.id, Transaction.date >= start, Transaction.date < end)
         .subquery()
@@ -123,6 +131,7 @@ def summary(user: CurrentUser, today: Today) -> SummaryOut:
         columns.category,
         func.sum(columns.amount).label("total"),
         func.sum(columns.amount).filter(columns.amount < 0).label("money_in"),
+        func.sum(columns.amount).filter(columns.in_savings).label("savings_out"),
         func.count().label("count"),
     ).group_by(columns.currency, columns.month, columns.kind, columns.category)
     with user_session(user.id) as db:
@@ -137,6 +146,9 @@ def summary(user: CurrentUser, today: Today) -> SummaryOut:
                 Transaction.currency.is_not_distinct_from(currency),
             )
         )
+        has_savings = db.scalar(
+            select(savings.where(Account.currency.is_not_distinct_from(currency)).exists())
+        )
 
     rows = [row for row in rows if row.currency == currency]
     if not rows:
@@ -145,9 +157,11 @@ def summary(user: CurrentUser, today: Today) -> SummaryOut:
     income: defaultdict[dt.date, Decimal] = defaultdict(lambda: ZERO)
     left_in: defaultdict[dt.date, Decimal] = defaultdict(lambda: ZERO)
     left_out: defaultdict[dt.date, Decimal] = defaultdict(lambda: ZERO)
+    to_savings: defaultdict[dt.date, Decimal] = defaultdict(lambda: ZERO)
     spending: defaultdict[dt.date, list[CategoryOut]] = defaultdict(list)
     for row in rows:
         month = row.month.date()
+        to_savings[month] -= row.savings_out or ZERO
         if row.kind == "income":
             income[month] -= row.total
         elif row.kind == "spending":
@@ -169,6 +183,7 @@ def summary(user: CurrentUser, today: Today) -> SummaryOut:
                 categories=categories,
                 not_counted_in=left_in[month],
                 not_counted_out=left_out[month],
+                to_savings=to_savings[month] if has_savings else None,
             )
         )
         month = _month_before(month, -1)

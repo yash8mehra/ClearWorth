@@ -18,6 +18,9 @@ DEPOSIT = "TRANSFER_IN_DEPOSIT"
 # Counting a loan payment arriving there would cancel the payment itself.
 COUNTED_ACCOUNTS = ["depository", "credit"]
 
+# The kinds of bank account that people put money aside in.
+SAVINGS_ACCOUNTS = ["savings", "money market", "cd"]
+
 UNCATEGORIZED = "UNCATEGORIZED"
 
 SPENDING_CATEGORIES = [

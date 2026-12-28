@@ -54,6 +54,8 @@ export type MonthSummary = {
   categories: { category: string; amount: string }[];
   not_counted_in: string;
   not_counted_out: string;
+  /** What went into savings accounts, minus what came out. Null without such an account. */
+  to_savings: string | null;
 };
 
 export type Summary = {
@@ -168,6 +170,44 @@ export type TransactionFilter = {
 
 export type Budget = { category: string; limit: string };
 
+export type Goal = {
+  id: string;
+  name: string;
+  target: string;
+  saved: string;
+  /** What is still missing. Zero once the goal is reached. */
+  left: string;
+  reached: boolean;
+  /** Null without a date, once the date has passed, and once the goal is reached. */
+  monthly_needed: string | null;
+  currency: string | null;
+  target_date: string | null;
+  /** The account whose balance is the amount saved. Null when it is kept by hand. */
+  account: { id: string; name: string; mask: string | null } | null;
+};
+
+export type GoalAccount = {
+  id: string;
+  name: string;
+  mask: string | null;
+  subtype: string | null;
+  balance: string;
+  currency: string | null;
+  /** The goal that already follows this account. */
+  goal_id: string | null;
+};
+
+export type Goals = { goals: Goal[]; accounts: GoalAccount[] };
+
+export type GoalInput = {
+  name: string;
+  target: string;
+  /** Left out when an account is followed. */
+  saved?: string;
+  account_id: string | null;
+  target_date: string | null;
+};
+
 /** Starts the cache key of everything worked out from transactions, so one call reloads it all. */
 export const BANK_DATA = "bank-data";
 
@@ -270,4 +310,10 @@ export const api = {
   setBudget: (category: string, limit: string) =>
     request<void>("PUT", `/budgets/${category}`, { limit }),
   removeBudget: (category: string) => request<void>("DELETE", `/budgets/${category}`),
+
+  goals: () => request<Goals>("GET", `/goals?${today()}`),
+  addGoal: (goal: GoalInput) => request<Goal>("POST", `/goals?${today()}`, goal),
+  changeGoal: (id: string, goal: GoalInput) =>
+    request<Goal>("PUT", `/goals/${id}?${today()}`, goal),
+  deleteGoal: (id: string) => request<void>("DELETE", `/goals/${id}`),
 };

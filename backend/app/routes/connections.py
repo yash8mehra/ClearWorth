@@ -5,21 +5,27 @@ from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 
 from app.bank import BankError, get_provider
 from app.config import get_settings
 from app.db import user_session
-from app.models import Account, BankConnection
+from app.fields import PlainText
+from app.models import Account, BankConnection, Goal
 from app.queue import enqueue_sync
 from app.routes.auth import CurrentUser
-from app.security import decrypt_token, encrypt_token
+from app.security import decrypt_token, encrypt_token, limit_attempts
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/connections", tags=["bank connections"])
 
 # The provider no longer knows the token, so there is nothing left to revoke.
 ALREADY_REMOVED = {"ITEM_NOT_FOUND", "INVALID_ACCESS_TOKEN"}
+
+# Every connection costs storage, and every sync costs a call to the bank.
+MOST_CONNECTIONS = 10
+CONNECTS_PER_HOUR = 20
+SYNCS_PER_HOUR = 30
 
 
 class AccountOut(BaseModel):
@@ -52,8 +58,8 @@ class LinkTokenOut(BaseModel):
 
 
 class ConnectIn(BaseModel):
-    public_token: str = Field(max_length=300)
-    institution_name: str = Field(min_length=1, max_length=120)
+    public_token: PlainText = Field(max_length=300)
+    institution_name: PlainText = Field(min_length=1, max_length=120)
 
 
 class ConnectedOut(BaseModel):
@@ -97,6 +103,7 @@ def list_connections(user: CurrentUser) -> ConnectionsOut:
 
 @router.post("/link-token")
 def create_link_token(user: CurrentUser) -> LinkTokenOut:
+    limit_attempts("link", str(user.id), limit=CONNECTS_PER_HOUR, window_seconds=3600)
     try:
         token = get_provider(get_settings().bank_provider).create_link_token(user.id)
     except BankError as error:
@@ -106,6 +113,18 @@ def create_link_token(user: CurrentUser) -> LinkTokenOut:
 
 @router.post("", status_code=201)
 def connect(body: ConnectIn, user: CurrentUser) -> ConnectedOut:
+    limit_attempts("connect", str(user.id), limit=CONNECTS_PER_HOUR, window_seconds=3600)
+    # Checked first, because the bank keeps a connection open once the token is exchanged.
+    with user_session(user.id) as db:
+        count = db.scalar(
+            select(func.count())
+            .select_from(BankConnection)
+            .where(BankConnection.user_id == user.id)
+        )
+    if count >= MOST_CONNECTIONS:
+        raise HTTPException(
+            409, f"You can connect {MOST_CONNECTIONS} banks. Disconnect one to add another."
+        )
     provider = get_settings().bank_provider
     try:
         access_token, item_id = get_provider(provider).exchange_public_token(body.public_token)
@@ -140,6 +159,7 @@ def _find(db, user_id: uuid.UUID, connection_id: uuid.UUID) -> BankConnection:
 
 @router.post("/{connection_id}/sync", status_code=202)
 def sync_now(connection_id: uuid.UUID, user: CurrentUser) -> None:
+    limit_attempts("sync", str(user.id), limit=SYNCS_PER_HOUR, window_seconds=3600)
     with user_session(user.id) as db:
         connection = _find(db, user.id, connection_id)
         if connection.status == "syncing":
@@ -159,4 +179,16 @@ def disconnect(connection_id: uuid.UUID, user: CurrentUser) -> None:
         if error.code not in ALREADY_REMOVED:
             raise _bank_unavailable(error) from None
     with user_session(user.id) as db:
+        # Goals outlive the account they follow, so they keep its last balance.
+        db.execute(
+            update(Goal)
+            .where(
+                Goal.account_id == Account.id,
+                Goal.user_id == user.id,
+                Account.connection_id == connection_id,
+                Account.current_balance.is_not(None),
+            )
+            .values(saved=func.greatest(Account.current_balance, 0))
+            .execution_options(synchronize_session=False)
+        )
         db.delete(_find(db, user.id, connection_id))

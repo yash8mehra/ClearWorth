@@ -24,6 +24,9 @@ def test_a_demo_account_opens_with_a_synced_bank_and_budgets(run_worker):
     assert (connection["status"], len(connection["accounts"])) == ("ok", 3)
     assert client.get("/api/reports/forecast").json()["months"]
     assert client.get("/api/budgets").json()["budgets"]
+    trip, laptop = client.get("/api/goals").json()["goals"]
+    assert (trip["reached"], laptop["reached"]) == (False, True)
+    assert trip["monthly_needed"]
     assert client.get("/api/auth/me").json()["demo"]
 
 

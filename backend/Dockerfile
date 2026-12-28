@@ -17,4 +17,5 @@ USER clearworth
 
 EXPOSE 8000
 # Only nginx can reach this port, so its X-Forwarded-For header can be trusted.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --proxy-headers --forwarded-allow-ips='*'"]
+# nginx keeps the access log, without the search terms that addresses can hold.
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --proxy-headers --forwarded-allow-ips='*' --no-access-log"]

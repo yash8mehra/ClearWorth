@@ -1,8 +1,12 @@
 import type { Transaction } from "./api";
 
 export function money(value: number, currency: string | null): string {
-  if (!currency) return value.toFixed(2);
-  return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(value);
+  return new Intl.NumberFormat(
+    "en-US",
+    currency
+      ? { style: "currency", currency }
+      : { minimumFractionDigits: 2, maximumFractionDigits: 2 },
+  ).format(value);
 }
 
 /** Without cents, for estimates and graph labels. "$12.4K" when `short`. */

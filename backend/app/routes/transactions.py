@@ -14,6 +14,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from app.categories import OWN_CATEGORIES, category_name, kind
 from app.db import user_session
+from app.fields import PlainText
 from app.models import Account, CategoryRule, Transaction
 from app.routes.auth import CurrentUser
 
@@ -63,8 +64,8 @@ class Filters:
     def __init__(
         self,
         account_id: uuid.UUID | None = None,
-        search: Annotated[str, Query(max_length=100)] = "",
-        category: Annotated[str | None, Query(max_length=60)] = None,
+        search: Annotated[PlainText, Query(max_length=100)] = "",
+        category: Annotated[PlainText | None, Query(max_length=60)] = None,
         first_date: dt.date | None = None,
         last_date: dt.date | None = None,
     ) -> None:

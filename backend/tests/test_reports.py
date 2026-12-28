@@ -57,6 +57,7 @@ def test_adds_up_income_and_spending_by_month(ana, today, add_transactions):
         ],
         "not_counted_in": "0.00",
         "not_counted_out": "0.00",
+        "to_savings": None,
     }
     assert body["history_start"] == "2026-01-31"
 
@@ -137,6 +138,24 @@ def test_never_adds_different_currencies_together(ana, today, add_transactions):
     assert body["currency"] == "USD"
     assert body["other_currency_count"] == 1
     assert month(body, "2026-03-01")["spending"] == "20.00"
+
+
+def test_adds_up_what_went_into_savings_accounts(ana, today, add_transactions):
+    add_transactions(
+        EMAIL,
+        ("2026-02-16", "From checking", "-500.00", "TRANSFER_IN"),
+        ("2026-03-02", "From checking", "-300.00", "TRANSFER_IN"),
+        ("2026-03-04", "To checking", "120.00", "TRANSFER_OUT"),
+        ("2026-03-05", "Interest", "-1.50", "INCOME"),
+    )
+    with system_session() as db:
+        db.execute(update(Account).values(subtype="savings", currency="USD"))
+    add_transactions(EMAIL, ("2026-03-06", "Market", "10.00", "FOOD_AND_DRINK"))
+    body = ana.get("/api/reports/summary").json()
+    assert month(body, "2026-02-01")["to_savings"] == "500.00"
+    march = month(body, "2026-03-01")
+    # Moving money to savings changes neither income nor spending.
+    assert (march["to_savings"], march["income"], march["spending"]) == ("181.50", "1.50", "10.00")
 
 
 def test_covers_the_last_twelve_months(ana, today, add_transactions):

@@ -56,6 +56,7 @@ html {
 body,
 h1,
 h2,
+h3,
 p,
 ul,
 dl,
@@ -70,6 +71,7 @@ ul {
 
 h1,
 h2,
+h3,
 .wordmark,
 .big-figure,
 .figure,
@@ -90,6 +92,12 @@ h2 {
   font-weight: 650;
   font-stretch: 88%;
   line-height: 1.75rem;
+}
+
+h3 {
+  font-size: 1rem;
+  font-weight: 650;
+  font-stretch: 88%;
 }
 
 a {
@@ -278,6 +286,7 @@ svg {
 
 .card {
   min-width: 0;
+  overflow-wrap: break-word;
   padding: 1.5rem;
   background: var(--card);
   border-radius: 18px;
@@ -396,7 +405,7 @@ svg {
   padding: 1.5rem var(--edge) 2.5rem;
 }
 
-.band-inner h1:only-child {
+.band-inner h1:is(:only-child, :has(+ .figures)) {
   font-size: 2.5rem;
   font-weight: 700;
   font-stretch: 82%;
@@ -617,6 +626,19 @@ svg {
 
 .switch button:enabled:hover {
   color: white;
+}
+
+/* The same switch on a white card. */
+.switch-light {
+  background: var(--raised);
+}
+
+.switch-light button {
+  color: var(--text-soft);
+}
+
+.switch-light button:enabled:hover {
+  color: var(--ink);
 }
 
 .switch button[aria-pressed="true"] {
@@ -1005,6 +1027,94 @@ thead th {
 
 .month-dot-full {
   background: var(--lake);
+}
+
+.summary-parts {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 1.5rem 3rem;
+}
+
+.summary .card-head {
+  align-items: center;
+}
+
+.summary-parts > div {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+}
+
+.summary-parts > section {
+  padding-left: 3rem;
+  border-left: 1px solid var(--rule);
+}
+
+.summary .pace {
+  margin: 0.5rem 0 0;
+}
+
+.summary-where .rows > li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+}
+
+/* Goals */
+
+.goal {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.goal > *,
+.goal > .card-head + * {
+  margin: 0;
+}
+
+.goal h2 {
+  overflow-wrap: anywhere;
+}
+
+.goal .track,
+.goal-form .hint {
+  grid-column: auto;
+}
+
+.goal .track {
+  height: 0.75rem;
+}
+
+.goal-reached {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--in);
+  font-weight: 650;
+}
+
+.goal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.goal-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.goal-form label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.goal-form :is(input, select) {
+  font-size: 1rem;
 }
 
 /* Forecast */
@@ -1854,8 +1964,15 @@ thead th {
   .forecast,
   .band-split,
   .home,
-  .welcome {
+  .welcome,
+  .summary-parts {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .summary-parts > section {
+    padding: 1.5rem 0 0;
+    border-top: 1px solid var(--rule);
+    border-left: 0;
   }
 
   .welcome {

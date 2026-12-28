@@ -9,5 +9,5 @@ export default defineConfig({
     // The browser talks to one origin, so the session cookie works as it does in production.
     proxy: { "/api": "http://localhost:8000" },
   },
-  test: { environment: "jsdom", setupFiles: "./src/test-setup.ts" },
+  test: { include: ["src/**/*.test.{ts,tsx}"], environment: "jsdom", setupFiles: "./src/test-setup.ts" },
 });

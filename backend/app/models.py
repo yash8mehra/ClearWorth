@@ -137,3 +137,28 @@ class Budget(Base):
     )
     category: Mapped[str] = mapped_column(primary_key=True)
     monthly_limit: Mapped[Decimal]
+
+
+class Goal(Base):
+    __tablename__ = "goals"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_id", "user_id"],
+            ["accounts.id", "accounts.user_id"],
+            ondelete="SET NULL (account_id)",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str]
+    target: Mapped[Decimal]
+    # Typed in by the user. With an account, that account's balance is used instead.
+    saved: Mapped[Decimal]
+    # One goal for each account, so the same dollar never counts twice.
+    account_id: Mapped[uuid.UUID | None] = mapped_column(unique=True)
+    currency: Mapped[str | None]
+    target_date: Mapped[dt.date | None]
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())

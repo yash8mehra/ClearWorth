@@ -98,7 +98,8 @@ def client_ip(request: Request) -> str:
 
 @router.post("/signup", status_code=201)
 def signup(body: SignupIn, request: Request, response: Response) -> UserOut:
-    limit_attempts("signup-ip", client_ip(request), limit=20, window_seconds=3600)
+    limit = get_settings().signups_per_hour
+    limit_attempts("signup-ip", client_ip(request), limit=limit, window_seconds=3600)
     user = User(email=body.email, password_hash=hash_password(body.password))
     try:
         with system_session() as db:

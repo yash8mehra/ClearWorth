@@ -1,7 +1,11 @@
 x-backend: &backend
   build: ./backend
-  image: clearworth-backend
+  # Named after the project, so a second copy (docker compose -p) gets its own.
+  image: ${COMPOSE_PROJECT_NAME:-clearworth}-backend
   restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [inside]
   environment: &backend-env
     DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?Run python scripts/setup_env.py first}@db:5432/clearworth
     REDIS_URL: redis://redis:6379/0
@@ -11,11 +15,17 @@ x-backend: &backend
     PLAID_SECRET: ${PLAID_SECRET:-}
     # This setup is served over plain http on your own computer.
     COOKIE_SECURE: "false"
+    # For each visitor's address. The browser tests raise them for their own copy.
+    SIGNUPS_PER_HOUR: ${SIGNUPS_PER_HOUR:-20}
+    DEMOS_PER_HOUR: ${DEMOS_PER_HOUR:-10}
 
 services:
   db:
     image: postgres:18-alpine
+    # Otherwise a sign-up with an email that is taken writes that email to the log.
+    command: postgres -c log_error_verbosity=terse
     restart: unless-stopped
+    networks: [inside]
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: clearworth
@@ -29,6 +39,7 @@ services:
   redis:
     image: redis:8-alpine
     restart: unless-stopped
+    networks: [inside]
     volumes:
       - redis:/data
     healthcheck:
@@ -38,6 +49,7 @@ services:
 
   api:
     <<: *backend
+    networks: [inside, website]
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -63,10 +75,18 @@ services:
   web:
     build: ./frontend
     restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [website]
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
     depends_on:
       api: { condition: service_healthy }
+
+# The website is what the outside world talks to, so it can reach the API and nothing else.
+networks:
+  inside:
+  website:
 
 volumes:
   db:

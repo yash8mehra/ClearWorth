@@ -2,9 +2,10 @@
 
 A personal finance website. Sign up, connect a bank through [Plaid](https://plaid.com/docs/sandbox/), and see the transactions from all your accounts in one place.
 
-- **Overview:** your balance on every day as the level of a lake, with ranges, one account at a time, and the next 30 days predicted. Below it are the money left until payday, the bills on their way, and things worth a look, such as a price rise.
+- **Overview:** your balance on every day as the level of a lake, with ranges, one account at a time, and the next 30 days predicted. Below it are the money left until payday, the bills on their way, and things worth a look, such as a price rise. A summary says what was spent, what came in, what was saved and how your goals are going, for this month, last month or 12 months.
 - **Spending:** this month against your usual one, spending by category, budgets, and the bills and subscriptions it found.
 - **Forecast:** spending in the next 3 months with a likely range, and how close the same prediction was in past months.
+- **Goals:** what you are saving for, how far along each goal is, and what to put aside a month to get there in time.
 - **Transactions:** search, filter, fix a category for one charge or a whole merchant, and download a CSV.
 
 "Try a demo account" on the log in page opens a private account with two years of made-up transactions. It is deleted within about a day.
@@ -24,6 +25,8 @@ You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and P
    ```
    docker compose up --build
    ```
+
+   Set `WEB_PORT` in `.env` if port 8080 is taken.
 
 3. Open <http://localhost:8080>, and choose "Try a demo account", or create an account and connect the demo bank.
 
@@ -61,6 +64,10 @@ flowchart LR
 
 **Numbers.** Totals are worked out from the saved transactions on every request, so they always match them. A refund lowers spending in its category instead of counting as income. Cash and check deposits count as income. Transfers, cash withdrawals and credit card payments are left out, because counting them would count the same money twice, and the Spending page says how much was left out. Different currencies are never added together.
 
+**Summary.** Saved means income minus spending, the same figure the Spending page calls "Left over". It is below zero when more went out than came in. What moved into savings accounts is shown apart from it, because moving your own money is neither income nor spending.
+
+**Saving goals.** A goal either follows the balance of one bank account, or you type in what you have saved. Only one goal can follow an account, so the same dollar never counts twice. The monthly amount is what is still missing divided by the months left, counting a month that has started as a whole one. When a bank is disconnected, a goal that followed one of its accounts keeps the last balance.
+
 **Recurring bills.** Charges from one company count as recurring when they arrive weekly, every two weeks, monthly or every three months. Only the latest unbroken run of charges matters, so a paused subscription comes back. A monthly bill needs three charges, or more when the price swings or the company also has charges that don't fit. One that stops arriving drops off the list.
 
 **Past balances.** Banks only report today's balance. Each earlier day is worked out by undoing the transactions after it. When an account's transactions can't add up to its balance, the graph leaves it out and names it rather than drawing a wrong line.
@@ -77,9 +84,11 @@ Across 12 simulated demo accounts with 12 months each, next month's spending was
 
 **Secrets.** Bank access tokens are encrypted before they are stored, and the encryption key can be rotated. Passwords are hashed with Argon2. Login sessions use a cookie that scripts can't read, and only a hash of it is stored. ClearWorth never sees a bank password, because Plaid handles the bank sign-in.
 
+**Other protections.** Requests that change something are refused when they come from another website. Logging in, signing up and calls to the bank are limited. A content security policy only lets the site's own scripts and Plaid's run. Search terms, names and amounts stay out of the logs, and browsers are told not to keep copies of the answers. The website's container can reach the API, but not the database or the queue. CI fails when a library has a known vulnerability.
+
 ## Test it
 
-GitHub Actions runs all of this on every push, then starts the full app in Docker and connects the demo bank.
+GitHub Actions runs all of this on every push.
 
 ```
 cd backend
@@ -94,3 +103,14 @@ cd frontend
 npm ci
 npm test
 ```
+
+The browser tests use the full app the way a person would, with Playwright. Run them against a second copy, because every test signs up for its own account and the usual limits would stop them. `copy.env` gives that copy higher limits, its own port, and the demo bank even when `.env` has Plaid keys:
+
+```
+docker compose -p clearworth-e2e --env-file .env --env-file frontend/e2e/copy.env up --build --detach --wait
+cd frontend
+npx playwright install chromium
+npm run e2e
+```
+
+`docker compose -p clearworth-e2e down --volumes` removes that copy again. Your own copy and its data are not touched.

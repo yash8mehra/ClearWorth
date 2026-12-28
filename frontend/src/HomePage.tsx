@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChartColumn, House, List, LogOut, TrendingUp } from "lucide-react";
+import { ChartColumn, House, List, LogOut, Target, TrendingUp } from "lucide-react";
 import { useEffect } from "react";
 import { Navigate, NavLink, Route, Routes } from "react-router";
 
-import { api, BANK_DATA, type User } from "./api";
+import { api, BANK_DATA, type Connections, type User } from "./api";
 import { ConnectBank } from "./ConnectBank";
 import { ForecastPage } from "./ForecastPage";
+import { GoalsGlance } from "./GoalsGlance";
+import { GoalsPage, useGoals } from "./GoalsPage";
 import { ICON } from "./icons";
 import { LedgerPreview } from "./LedgerPreview";
 import { Logo } from "./Logo";
@@ -14,9 +16,10 @@ import { SpendingPage } from "./SpendingPage";
 import { TransactionsPage } from "./TransactionsPage";
 
 const PAGES = [
-  { to: "/", name: "Overview", Icon: House },
+  { to: "/", name: "Overview", Icon: House, always: true },
   { to: "/spending", name: "Spending", Icon: ChartColumn },
   { to: "/forecast", name: "Forecast", Icon: TrendingUp },
+  { to: "/goals", name: "Goals", Icon: Target, always: true },
   { to: "/transactions", name: "Transactions", Icon: List },
 ];
 
@@ -52,9 +55,9 @@ export function HomePage({ user }: { user: User }) {
     <>
       <header className="top-bar">
         <Logo />
-        {connected && (
+        {data && (
           <nav aria-label="Pages">
-            {PAGES.map(({ to, name, Icon }) => (
+            {PAGES.filter((page) => connected || page.always).map(({ to, name, Icon }) => (
               <NavLink key={to} to={to} end viewTransition>
                 <Icon {...ICON} />
                 {name}
@@ -68,6 +71,11 @@ export function HomePage({ user }: { user: User }) {
         </button>
       </header>
 
+      {logOut.error && (
+        <p className="page-message error" role="alert">
+          {logOut.error.message}
+        </p>
+      )}
       {connections.isPending && <p className="page-message">Loading your accounts…</p>}
       {connections.error && !data && (
         <p className="page-message error" role="alert">
@@ -75,21 +83,13 @@ export function HomePage({ user }: { user: User }) {
         </p>
       )}
 
-      {data?.connections.length === 0 && (
-        <main className="welcome">
-          <div className="welcome-text">
-            <h1>Connect a bank to see your transactions</h1>
-            <p>
-              {data.provider === "demo"
-                ? "This copy of ClearWorth uses a demo bank with made-up transactions."
-                : "You'll sign in through Plaid. ClearWorth never sees your bank password, and can't move money."}
-            </p>
-            <ConnectBank provider={data.provider} />
-          </div>
-          <div className="card">
-            <LedgerPreview />
-          </div>
-        </main>
+      {data && !connected && (
+        <Routes>
+          <Route path="/" element={<Welcome provider={data.provider} />} />
+          {/* Goals can be kept by hand, so they don't need a bank. */}
+          <Route path="/goals" element={<GoalsPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       )}
 
       {connected && (
@@ -97,10 +97,32 @@ export function HomePage({ user }: { user: User }) {
           <Route path="/" element={<Overview connections={data.connections} />} />
           <Route path="/spending" element={<SpendingPage connections={data.connections} />} />
           <Route path="/forecast" element={<ForecastPage />} />
+          <Route path="/goals" element={<GoalsPage />} />
           <Route path="/transactions" element={<TransactionsPage {...data} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       )}
     </>
+  );
+}
+
+function Welcome({ provider }: { provider: Connections["provider"] }) {
+  const goals = useGoals();
+  return (
+    <main className="welcome">
+      <title>ClearWorth</title>
+      <div className="welcome-text">
+        <h1>Connect a bank to see your transactions</h1>
+        <p>
+          {provider === "demo"
+            ? "This copy of ClearWorth uses a demo bank with made-up transactions."
+            : "You'll sign in through Plaid. ClearWorth never sees your bank password, and can't move money."}
+        </p>
+        <ConnectBank provider={provider} />
+      </div>
+      <div className="card">
+        {goals.data && goals.data.goals.length > 0 ? <GoalsGlance /> : <LedgerPreview />}
+      </div>
+    </main>
   );
 }

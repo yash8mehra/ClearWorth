@@ -2,13 +2,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import type {
   Balances,
   Budget,
   Connection,
   Forecast,
+  Goal,
   Recurring,
   Summary,
   Tip,
@@ -49,6 +50,7 @@ const month = (name: string, income: string, spending: string, food: string) => 
   ],
   not_counted_in: "0.00",
   not_counted_out: name === "2026-01-01" ? "75.00" : "0.00",
+  to_savings: "75.00",
 });
 const summary: Summary = {
   currency: "USD",
@@ -149,6 +151,39 @@ const tips: Tip[] = [
   },
 ];
 
+const trip: Goal = {
+  id: "trip",
+  name: "Summer trip",
+  target: "2400.00",
+  saved: "950.00",
+  left: "1450.00",
+  reached: false,
+  monthly_needed: "290.00",
+  currency: "USD",
+  target_date: "2199-06-01",
+  account: null,
+};
+const laptop: Goal = {
+  ...trip,
+  id: "laptop",
+  name: "New laptop",
+  target: "1200.00",
+  saved: "1250.00",
+  left: "0.00",
+  reached: true,
+  monthly_needed: null,
+  target_date: null,
+};
+const savings = {
+  id: "sav",
+  name: "Rainy Day Savings",
+  mask: "9054",
+  subtype: "savings",
+  balance: "4200.00",
+  currency: "USD",
+  goal_id: null,
+};
+
 /** A small stand-in for the API that remembers the login and the connected bank. */
 function fakeApi({
   loggedIn = false,
@@ -157,6 +192,8 @@ function fakeApi({
   status = "ok" as Connection["status"],
   historyStart = "2025-12-09",
   prediction = forecast,
+  report = summary,
+  goals = [] as Goal[],
 } = {}) {
   let user = loggedIn ? { email: "ana@example.com", demo: false } : null;
   const bank: Connection = {
@@ -198,7 +235,7 @@ function fakeApi({
       case "GET /api/transactions":
         return reply(200, { transactions: [pay], next_date: null, next_id: null });
       case "GET /api/reports/summary":
-        return reply(200, { ...summary, history_start: historyStart });
+        return reply(200, { ...report, history_start: historyStart });
       case "GET /api/reports/recurring":
         return reply(200, recurring);
       case "GET /api/reports/balances":
@@ -214,6 +251,19 @@ function fakeApi({
       case "PUT /api/transactions/t1/category":
         bodies.push(JSON.parse(String(init.body)));
         return reply(200, { changed: 1 });
+      case "GET /api/goals":
+        return reply(200, { goals, accounts: [savings] });
+      case "POST /api/goals": {
+        const body = JSON.parse(String(init.body));
+        bodies.push(body);
+        goals = [...goals, { ...trip, ...body, id: "new" }];
+        return reply(201, goals.at(-1));
+      }
+      case "PUT /api/goals/trip":
+        return reply(409, { detail: "Another goal already follows that account." });
+      case "DELETE /api/goals/trip":
+        goals = goals.filter((goal) => goal.id !== "trip");
+        return reply(204);
       case "GET /api/budgets":
         return reply(200, { budgets, categories: ["FOOD_AND_DRINK", "TRAVEL"] });
       case "PUT /api/budgets/TRAVEL":
@@ -441,4 +491,112 @@ it("changes the category of everything from one merchant", async () => {
     expect(calls.bodies).toEqual([{ category: "TRANSFER", whole_merchant: true }]),
   );
   await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull());
+});
+
+afterEach(() => vi.useRealTimers());
+
+/** Only the date is made up, so that timers keep working. */
+function pretendToday(date: string) {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${date}T12:00:00`) });
+}
+
+it("sums up each period from the same months as the Spending page", async () => {
+  pretendToday("2026-01-20");
+  fakeApi({ loggedIn: true, connected: true, goals: [trip, laptop] });
+  const user = open("/");
+  const card = await region("Summary");
+  expect(await card.findByText("January 2026 so far")).toBeVisible();
+  expect(card.getByText("$1,320.50")).toBeVisible();
+  expect(card.getByText("$519.50")).toBeVisible();
+  expect(card.getByText(/You kept 28% of your income\. \$75\.00 went into/)).toBeVisible();
+  expect(card.getByText(/^Heading for about \$1,500 spent/)).toBeVisible();
+
+  await user.click(card.getByRole("button", { name: "Last month" }));
+  expect(card.getByText(/^December 2025\. Your transactions start on Dec 9/)).toBeVisible();
+  expect(card.getByText(/You spent \$100\.00 more than came in/)).toBeVisible();
+  expect(card.getByText("-$100.00")).toBeVisible();
+  // A prediction is only about the month that is still going on.
+  expect(card.queryByText(/^Heading for/)).toBeNull();
+
+  await user.click(card.getByRole("button", { name: "12 months" }));
+  expect(card.getByText("$2,420.50")).toBeVisible();
+  expect(card.getByText("$419.50")).toBeVisible();
+  expect(card.getByText("$620.50")).toBeVisible();
+  expect(card.queryByRole("link", { name: "Food and drink" })).toBeNull();
+
+  expect(card.getByText("1 of 2 reached.")).toBeVisible();
+  expect(card.getByText("39%")).toBeVisible();
+  expect(card.getByText("$950.00 of $2,400.00")).toBeVisible();
+});
+
+it("reads well in the summary without transactions or goals", async () => {
+  fakeApi({ loggedIn: true, connected: true, report: { ...summary, currency: null, months: [] } });
+  open("/");
+  const card = await region("Summary");
+  expect(await card.findByText(/^No transactions in the last 12 months/)).toBeVisible();
+  expect(card.queryByRole("button", { name: "Last month" })).toBeNull();
+  expect(await card.findByRole("link", { name: "Add a goal" })).toBeVisible();
+});
+
+it("says when a period has nothing in it", async () => {
+  pretendToday("2026-01-20");
+  const report = { ...summary, months: [summary.months[1]!] };
+  fakeApi({ loggedIn: true, connected: true, report, historyStart: "2026-01-02" });
+  const user = open("/");
+  const card = await region("Summary");
+  await user.click(await card.findByRole("button", { name: "Last month" }));
+  expect(card.getByText(/^Nothing to add up for December 2025\. Your.* start on Jan 2\.$/)).toBeVisible();
+});
+
+it("adds a goal that follows an account, without asking for the amount saved", async () => {
+  const calls = fakeApi({ loggedIn: true, connected: true });
+  const user = open("/goals");
+  expect(await screen.findByText("What are you saving for?")).toBeVisible();
+  const form = await region("Add a goal");
+  await user.type(form.getByLabelText("Name"), "Rainy day");
+  await user.type(form.getByLabelText("Target amount"), "9000");
+  await user.selectOptions(form.getByLabelText("Amount saved"), "sav");
+  expect(form.queryByLabelText("Saved so far")).toBeNull();
+  await user.click(form.getByRole("button", { name: "Add goal" }));
+  expect(await form.findByText("Added Rainy day.")).toBeVisible();
+  expect(calls.bodies).toEqual([
+    { name: "Rainy day", target: "9000", account_id: "sav", target_date: null },
+  ]);
+  expect(screen.queryByText("What are you saving for?")).toBeNull();
+  expect(form.getByLabelText("Name")).toHaveValue("");
+});
+
+it("shows progress, a reached goal, a failed change, and deletes only after asking", async () => {
+  fakeApi({ loggedIn: true, connected: true, goals: [trip, laptop] });
+  const user = open("/goals");
+  const card = await region("Summer trip");
+  expect(card.getByText(/^\$1,450\.00 to go\. That is \$290\.00 a month until Jun 1, 2199\.$/)).toBeVisible();
+  const done = await region("New laptop");
+  expect(done.getByText("Reached")).toBeVisible();
+  expect(done.getByText("You have $50.00 more than you needed.")).toBeVisible();
+
+  await user.click(card.getByRole("button", { name: "Change Summer trip" }));
+  const form = await region("Change Summer trip");
+  expect(form.getByLabelText("Saved so far")).toHaveValue(950);
+  await user.click(form.getByRole("button", { name: "Save" }));
+  expect(await form.findByRole("alert")).toHaveTextContent("Another goal already follows");
+  await user.click(form.getByRole("button", { name: "Cancel" }));
+
+  const confirm = vi.fn(() => false);
+  vi.stubGlobal("confirm", confirm);
+  await user.click(await screen.findByRole("button", { name: "Delete Summer trip" }));
+  expect(confirm).toHaveBeenCalled();
+  expect(screen.getByRole("region", { name: "Summer trip" })).toBeVisible();
+  confirm.mockReturnValue(true);
+  await user.click(screen.getByRole("button", { name: "Delete Summer trip" }));
+  await vi.waitFor(() => expect(screen.queryByRole("region", { name: "Summer trip" })).toBeNull());
+});
+
+it("keeps goals in reach without a bank", async () => {
+  fakeApi({ loggedIn: true, goals: [trip] });
+  const user = open("/");
+  expect(await screen.findByText("$950.00 of $2,400.00")).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Spending" })).toBeNull();
+  await user.click(screen.getByRole("link", { name: "Goals" }));
+  expect(await region("Summer trip")).toBeTruthy();
 });

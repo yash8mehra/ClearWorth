@@ -1,12 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import type { CSSProperties } from "react";
 import { Link } from "react-router";
 
-import { api, BANK_DATA, type Connection, type Forecast, type Summary } from "./api";
+import { api, BANK_DATA, type Connection, type Forecast } from "./api";
 import { BalanceGraph } from "./BalanceGraph";
 import { ForecastBars } from "./ForecastBars";
-import { money, monthName, roundMoney, thisMonth } from "./format";
 import { NotEnoughHistory } from "./NotEnoughHistory";
+import { SummaryCard } from "./SummaryCard";
 import { Tips } from "./Tips";
 import { UpcomingBills } from "./UpcomingBills";
 
@@ -15,7 +14,6 @@ export function useForecast() {
 }
 
 export function Overview({ connections }: { connections: Connection[] }) {
-  const summary = useQuery({ queryKey: [BANK_DATA, "summary"], queryFn: api.summary });
   const forecast = useForecast();
   const syncing = connections.some((connection) => connection.status === "syncing");
 
@@ -29,16 +27,16 @@ export function Overview({ connections }: { connections: Connection[] }) {
       />
       <div className="page">
         <BrokenBanks connections={connections} />
+        <SummaryCard forecast={forecast.data} syncing={syncing} />
         <div className="overview">
           <div className="stack">
-            <ThisMonth summary={summary.data} forecast={forecast.data} />
             <NextMonths forecast={forecast.data} error={forecast.error} />
+            <Tips />
           </div>
           <div className="stack">
             <UpcomingBills />
           </div>
         </div>
-        <Tips />
       </div>
     </main>
   );
@@ -53,68 +51,6 @@ export function BrokenBanks({ connections }: { connections: Connection[] }) {
         <Link to="/transactions">Check {institution_name}</Link>
       </p>
     ));
-}
-
-type MonthProps = { summary: Summary | undefined; forecast: Forecast | undefined };
-
-function ThisMonth({ summary, forecast }: MonthProps) {
-  const month = summary?.months.find((item) => item.month === thisMonth());
-  const currency = summary?.currency ?? null;
-  const spent = Number(month?.spending ?? 0);
-  const income = Number(month?.income ?? 0);
-  const expected = forecast?.month_end;
-  const high = Number(expected?.high ?? spent);
-  // Everything on the bar shares one scale, from nothing to the most that is likely.
-  const most = Math.max(spent, high, 1) * 1.04;
-  const share = (value: number) => `${(Math.max(0, value) / most) * 100}%`;
-
-  return (
-    <section className="card" aria-labelledby="this-month">
-      <div className="card-head">
-        <h2 id="this-month">{monthName(thisMonth())} so far</h2>
-        <Link to="/spending">See spending</Link>
-      </div>
-      <dl className="figures">
-        <div>
-          <dt>Spending</dt>
-          <dd>{money(spent, currency)}</dd>
-        </div>
-        <div>
-          <dt>Income</dt>
-          <dd className="money-in">{money(income, currency)}</dd>
-        </div>
-        <div>
-          <dt>Left over</dt>
-          <dd>{money(income - spent, currency)}</dd>
-        </div>
-      </dl>
-      {expected && (
-        <>
-          <div
-            className="pace"
-            aria-hidden="true"
-            style={
-              {
-                "--spent": share(spent),
-                "--low": share(Number(expected.low)),
-                "--high": share(high),
-                "--expected": share(Number(expected.amount)),
-              } as CSSProperties
-            }
-          >
-            <span className="pace-spent" />
-            <span className="pace-range" />
-            <span className="pace-mark" />
-          </div>
-          <p className="hint">
-            {Number(expected.low) === high
-              ? `Heading for ${money(high, currency)} by the end of the month.`
-              : `Heading for about ${roundMoney(Number(expected.amount), currency)} by the end of the month, between ${roundMoney(Number(expected.low), currency)} and ${roundMoney(high, currency)}.`}
-          </p>
-        </>
-      )}
-    </section>
-  );
 }
 
 function NextMonths({ forecast, error }: { forecast: Forecast | undefined; error: Error | null }) {
