@@ -16,4 +16,4 @@ text = text.replace("POSTGRES_PASSWORD=\n", f"POSTGRES_PASSWORD={secrets.token_h
 key = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()
 text = text.replace("TOKEN_ENCRYPTION_KEYS=\n", f"TOKEN_ENCRYPTION_KEYS={key}\n")
 target.write_text(text, encoding="utf-8", newline="\n")
-print("Created .env. Add your Plaid sandbox keys to it, or leave them empty for the demo bank.")
+print("Created .env. To connect Plaid's test banks, add your sandbox keys to it.")

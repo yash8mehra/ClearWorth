@@ -51,7 +51,7 @@ test("matches the saved transactions, and the savings account's own", async ({ p
   const summary = region(page, "Summary");
   await summary.getByRole("button", { name: "Last month" }).click();
   const income = await figure(summary, "Income");
-  // The demo bank moves 800 to savings each month, which is neither income nor spending.
+  // The sample bank moves 800 to savings each month, which is neither income nor spending.
   await expect(summary.getByText(/\$800\.00 went into your savings accounts\./)).toBeVisible();
 
   const category = summary.locator(".summary-where li").first();
@@ -105,7 +105,7 @@ test("shows how the goals are going, and has something to say without any", asyn
 
 test("reads well when the bank has no transactions yet", async ({ page }) => {
   await signUpWithBank(page);
-  // The demo bank always has two years of history, so an empty answer stands in for a new bank.
+  // The sample bank always has two years of history, so an empty answer stands in for a new bank.
   const empty = { currency: null, other_currency_count: 0, history_start: null, months: [] };
   await page.route("**/api/reports/summary?*", (route) => route.fulfill({ json: empty }));
   await page.goto("/");

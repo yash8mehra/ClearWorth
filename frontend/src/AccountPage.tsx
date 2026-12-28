@@ -35,9 +35,7 @@ export function AccountPage({ user }: { user: User }) {
       <div className="page account-page">
         <section className="card" aria-labelledby="signed-in-heading">
           <h2 id="signed-in-heading">Logged in as</h2>
-          <p className="row-title">
-            {user.demo ? "A demo account, deleted by itself after about a day" : user.email}
-          </p>
+          <p className="row-title">{user.email}</p>
         </section>
         <section className="card" aria-labelledby="delete-heading">
           <h2 id="delete-heading">Delete your account</h2>
@@ -47,18 +45,16 @@ export function AccountPage({ user }: { user: User }) {
             CSV on the Transactions page first.
           </p>
           <form className="goal-form" onSubmit={onSubmit}>
-            {!user.demo && (
-              <label>
-                Your password
-                <input
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  maxLength={128}
-                  required
-                />
-              </label>
-            )}
+            <label>
+              Your password
+              <input
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                maxLength={128}
+                required
+              />
+            </label>
             <div className="form-actions">
               <button className="button button-danger" disabled={remove.isPending}>
                 Delete account

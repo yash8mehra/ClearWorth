@@ -3,11 +3,9 @@ import { useSmoothScroll } from "./motion";
 import { PlayLake } from "./PlayLake";
 import { PublicPage } from "./PublicPage";
 import { HOME, SLOGAN } from "./site";
-import { useDemo } from "./useDemo";
 
 export function LandingPage() {
   useSmoothScroll();
-  const demo = useDemo();
 
   return (
     <PublicPage loggedIn={false}>
@@ -21,17 +19,6 @@ export function LandingPage() {
               ClearWorth shows what you can spend before payday, and where your balance is heading.
               Move the sliders to see your next six months.
             </p>
-            <div className="demo-offer">
-              <button className="button" disabled={demo.isPending} onClick={() => demo.mutate()}>
-                Try a demo account
-              </button>
-              <p className="hint">Made-up money, no sign-up.</p>
-            </div>
-            {demo.error && (
-              <p className="error" role="alert">
-                {demo.error.message}
-              </p>
-            )}
           </div>
           <PlayLake />
         </div>

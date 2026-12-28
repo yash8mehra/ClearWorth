@@ -197,7 +197,7 @@ def test_ends_at_the_visitors_month_when_the_bank_is_a_day_ahead(ana, today, add
     assert [item["month"] for item in body["months"]] == ["2026-03-01"]
 
 
-def test_totals_match_the_imported_demo_transactions(ana, connect_bank):
+def test_totals_match_the_imported_transactions(ana, connect_bank):
     connect_bank(ana)
     body = ana.get("/api/reports/summary").json()
     with system_session() as db:
@@ -263,12 +263,12 @@ def test_recurring_leaves_out_income_and_transfers(ana, today, add_transactions)
     assert body["monthly_total"] == "15.99"
 
 
-def test_finds_exactly_the_demo_banks_monthly_bills(ana, today, connect_bank, monkeypatch):
-    # The demo bank invents purchases from the connection's id and the date. Fix both, or a
+def test_finds_exactly_the_sample_banks_monthly_bills(ana, today, connect_bank, monkeypatch):
+    # The sample bank invents purchases from the connection's id and the date. Fix both, or a
     # few lucky purchases could look like a monthly bill on some runs.
-    monkeypatch.setattr("app.bank.demo_today", lambda: today)
+    monkeypatch.setattr("tests.sample_bank.sample_today", lambda: today)
     monkeypatch.setattr(
-        "app.bank.DemoProvider.exchange_public_token", lambda *_: ("access-demo", "demo")
+        "tests.sample_bank.SampleBank.exchange_public_token", lambda *_: ("access-sample", "sample")
     )
     connect_bank(ana)
     body = ana.get("/api/reports/recurring").json()

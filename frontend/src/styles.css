@@ -2269,17 +2269,6 @@ a.wordmark {
   font-size: 1.125rem;
 }
 
-.landing-pitch .hint {
-  font-size: 0.875rem;
-}
-
-.demo-offer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-}
-
 .lake-controls {
   display: grid;
   gap: 1.125rem;

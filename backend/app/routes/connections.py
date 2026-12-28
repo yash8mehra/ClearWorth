@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.orm import Session
 
-from app.bank import BankError, get_provider
+from app.bank import PLAID, BankError, get_provider
 from app.config import get_settings
 from app.db import user_session
 from app.fields import PlainText
@@ -21,8 +21,8 @@ from app.security import decrypt_token, encrypt_token, limit_attempts
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/connections", tags=["bank connections"])
 
-# The provider no longer knows the token, so there is nothing left to revoke.
-ALREADY_REMOVED = {"ITEM_NOT_FOUND", "INVALID_ACCESS_TOKEN"}
+# The provider no longer knows the token, or is gone itself, so there is nothing left to revoke.
+ALREADY_REMOVED = {"ITEM_NOT_FOUND", "INVALID_ACCESS_TOKEN", "PROVIDER_REMOVED"}
 
 # Every connection costs storage, and every sync costs a call to the bank.
 MOST_CONNECTIONS = 10
@@ -63,7 +63,8 @@ class ConnectionOut(BaseModel):
 
 
 class ConnectionsOut(BaseModel):
-    provider: str
+    # Whether a bank can be connected here, which takes Plaid's keys.
+    can_connect: bool
     connections: list[ConnectionOut]
     # Accounts that the user added and fills from files.
     own_accounts: list[AccountOut]
@@ -120,7 +121,7 @@ def list_connections(user: CurrentUser) -> ConnectionsOut:
         return AccountOut.model_validate(account).model_copy(update=saved.get(account.id, {}))
 
     return ConnectionsOut(
-        provider=get_settings().bank_provider,
+        can_connect=get_settings().can_connect_banks,
         connections=[
             ConnectionOut(
                 id=connection.id,
@@ -141,7 +142,7 @@ def list_connections(user: CurrentUser) -> ConnectionsOut:
 def create_link_token(user: CurrentUser) -> LinkTokenOut:
     limit_attempts("link", str(user.id), limit=CONNECTS_PER_HOUR, window_seconds=3600)
     try:
-        token = get_provider(get_settings().bank_provider).create_link_token(user.id)
+        token = get_provider(PLAID).create_link_token(user.id)
     except BankError as error:
         raise _bank_unavailable(error) from None
     return LinkTokenOut(link_token=token)
@@ -161,15 +162,14 @@ def connect(body: ConnectIn, user: CurrentUser) -> ConnectedOut:
         raise HTTPException(
             409, f"You can connect {MOST_CONNECTIONS} banks. Disconnect one to add another."
         )
-    provider = get_settings().bank_provider
     try:
-        access_token, item_id = get_provider(provider).exchange_public_token(body.public_token)
+        access_token, item_id = get_provider(PLAID).exchange_public_token(body.public_token)
     except BankError as error:
         raise _bank_unavailable(error) from None
     connection = BankConnection(
         id=uuid.uuid4(),
         user_id=user.id,
-        provider=provider,
+        provider=PLAID,
         provider_item_id=item_id,
         access_token_encrypted=encrypt_token(access_token),
         institution_name=body.institution_name,

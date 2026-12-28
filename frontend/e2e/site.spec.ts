@@ -83,7 +83,7 @@ test("another website can't log a visitor in", async ({ page, context, baseURL }
   await page.route("http://evil.test/", (route) =>
     route.fulfill({
       contentType: "text/html",
-      body: `<form method="post" action="${baseURL}/api/auth/demo"><button>Win</button></form>`,
+      body: `<form method="post" action="${baseURL}/api/auth/login"><button>Win</button></form>`,
     }),
   );
   await page.goto("http://evil.test/");

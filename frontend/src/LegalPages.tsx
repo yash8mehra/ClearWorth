@@ -56,7 +56,7 @@ export function PrivacyPage() {
         password. Plaid is told a random ID for your account, not your email. What Plaid does with
         your data is covered by{" "}
         <a href="https://plaid.com/legal/#end-user-privacy-policy">Plaid's privacy policy</a>. This
-        version only connects to Plaid's test banks or a built-in demo bank, not to real ones.
+        version only connects to Plaid's test banks, not to real ones.
       </p>
 
       <h2>Cookies</h2>
@@ -74,7 +74,6 @@ export function PrivacyPage() {
 
       <h2>How long it is kept</h2>
       <ul>
-        <li>Demo accounts are deleted with everything in them after about a day.</li>
         <li>
           Disconnecting a bank deletes its accounts and transactions. A goal that followed one of
           them keeps the last balance.
@@ -116,7 +115,6 @@ export function TermsPage() {
       <ul>
         <li>Use an email address that is yours, and keep your password to yourself.</li>
         <li>Only connect accounts, or add files from accounts, that you are allowed to look at.</li>
-        <li>Demo accounts are for looking around. They are deleted after about a day.</li>
       </ul>
 
       <h2>Fair use</h2>

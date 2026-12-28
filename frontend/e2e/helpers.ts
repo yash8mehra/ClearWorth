@@ -16,7 +16,7 @@ export async function signUp(page: Page): Promise<string> {
   return email;
 }
 
-/** Waits until the worker has saved the demo bank's transactions. */
+/** Waits until the worker has saved the sample bank's transactions. */
 export async function synced(page: Page) {
   await expect
     .poll(
@@ -29,14 +29,28 @@ export async function synced(page: Page) {
     .toBe("ok");
 }
 
+/** Puts a stand-in in place of Plaid's sign-in window, for someone who picks a bank right away. */
+export async function skipBankSignIn(page: Page) {
+  await page.route("https://cdn.plaid.com/**", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `window.Plaid = {
+        create({ onLoad, onSuccess }) {
+          setTimeout(() => onLoad?.());
+          const open = () => onSuccess("sample", { institution: { name: "Sample Bank" } });
+          return { open, exit() {}, destroy() {}, submit() {} };
+        },
+      };`,
+    }),
+  );
+}
+
 export async function signUpWithBank(page: Page): Promise<string> {
   const email = await signUp(page);
-  const { provider } = await (await page.request.get("/api/connections")).json();
-  expect(provider, "These tests need a copy without Plaid keys. See the README.").toBe("demo");
   const response = await page.request.post("/api/connections", {
-    data: { public_token: "demo", institution_name: "Demo Bank" },
+    data: { public_token: "sample", institution_name: "Sample Bank" },
   });
-  expect(response.status()).toBe(201);
+  expect(response.status(), "These tests need the sample bank. See the README.").toBe(201);
   await synced(page);
   return email;
 }

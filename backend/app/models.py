@@ -18,9 +18,6 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-# Demo accounts end with this. Nobody can sign up with such an address.
-DEMO_DOMAIN = "@demo.invalid"
-
 
 class Base(DeclarativeBase):
     type_annotation_map = {

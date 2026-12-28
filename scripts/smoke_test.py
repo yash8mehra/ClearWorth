@@ -1,5 +1,5 @@
-"""Walk through a running copy that uses the demo bank: sign up, connect a bank,
-sync, then check the dashboard and a budget."""
+"""Walk through a running copy that has the sample bank, which the README sets up for the browser
+tests: sign up, connect a bank, sync, then check the dashboard and a budget."""
 
 import json
 import secrets
@@ -8,7 +8,7 @@ import time
 import urllib.request
 from http.cookiejar import CookieJar
 
-BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8080"
+BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8090"
 browser = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(CookieJar()))
 
 
@@ -28,9 +28,9 @@ with browser.open(BASE, timeout=10) as page:
 
 email = f"smoke-{secrets.token_hex(4)}@example.com"
 call("POST", "/api/auth/signup", {"email": email, "password": secrets.token_urlsafe()})
-assert call("GET", "/api/connections")["provider"] == "demo", "Run this with no Plaid keys set"
+assert call("GET", "/api/connections")["can_connect"], "This copy has no sample bank"
 token = call("POST", "/api/connections/link-token")["link_token"]
-call("POST", "/api/connections", {"public_token": token, "institution_name": "Demo Bank"})
+call("POST", "/api/connections", {"public_token": token, "institution_name": "Sample Bank"})
 
 deadline = time.monotonic() + 30
 while (status := call("GET", "/api/connections")["connections"][0]["status"]) == "syncing":
@@ -56,7 +56,6 @@ change = {"kind": "income", "name": "Job", "start": "2030-01-01", "before": "300
 call("POST", "/api/what-if/scenarios", {"name": "New job", "changes": [change]})
 assert call("GET", "/api/what-if")["scenarios"], "The scenario was not saved"
 call("POST", "/api/auth/logout")
-assert call("POST", "/api/auth/demo")["demo"], "The demo account did not open"
-print(f"Signed up, connected the demo bank, got {found} transactions on the first page,")
+print(f"Signed up, connected the sample bank, got {found} transactions on the first page,")
 print(f"{len(months)} months of reports, {len(points)} days of balances, 3 predicted months,")
-print("a saved budget, a saved scenario and a demo account.")
+print("a saved budget and a saved scenario.")

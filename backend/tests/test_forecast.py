@@ -135,7 +135,7 @@ def test_too_little_history_gives_no_numbers(signed_up, today, add_transactions)
     assert (body["month_end"], body["months"], body["balance"]) == (None, [], [])
 
 
-def test_demo_bank_gets_every_forecast(signed_up, connect_bank):
+def test_sample_bank_gets_every_forecast(signed_up, connect_bank):
     ana = signed_up(EMAIL)
     connect_bank(ana)
     body = ana.get("/api/reports/forecast").json()
@@ -229,9 +229,9 @@ def test_without_a_regular_card_payment_only_the_debt_is_reported(
 
 
 @pytest.mark.parametrize("date", ["2026-03-17", "2026-06-22"])
-def test_the_demo_card_payment_counts_until_it_is_made(signed_up, connect_bank, monkeypatch, date):
+def test_the_card_payment_counts_until_it_is_made(signed_up, connect_bank, monkeypatch, date):
     day = dt.date.fromisoformat(date)
-    monkeypatch.setattr("app.bank.demo_today", lambda: day)
+    monkeypatch.setattr("tests.sample_bank.sample_today", lambda: day)
     monkeypatch.setattr("app.routes.reports.server_today", lambda: day)
     ana = signed_up(EMAIL)
     connect_bank(ana)

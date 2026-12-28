@@ -2,7 +2,6 @@ import type { Transaction } from "./api";
 import { isoDate } from "./format";
 import { Ledger } from "./Ledger";
 
-// The same merchants as the demo bank in backend/app/bank.py.
 const SAMPLE: [daysAgo: number, name: string, category: string, amount: string, account: string][] =
   [
     [0, "Copper Kettle Coffee", "FOOD_AND_DRINK", "5.40", "Rewards Card"],

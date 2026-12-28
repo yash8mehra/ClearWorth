@@ -17,8 +17,9 @@ os.environ |= {
     "REDIS_URL": os.environ.get("TEST_REDIS_URL", "redis://localhost:6379/15"),
     "TOKEN_ENCRYPTION_KEYS": Fernet.generate_key().decode(),
     "COOKIE_SECURE": "false",
-    "PLAID_CLIENT_ID": "",
-    "PLAID_SECRET": "",
+    # Never sent anywhere, because the sample bank stands in for Plaid.
+    "PLAID_CLIENT_ID": "test",
+    "PLAID_SECRET": "test",
 }
 
 import pytest  # noqa: E402
@@ -33,6 +34,7 @@ from app.db import get_engine, system_session  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Account, BankConnection, Transaction, User  # noqa: E402
 from app.queue import get_queue, get_redis  # noqa: E402
+from tests.sample_bank import SampleBank  # noqa: E402
 
 PASSWORD = "correct horse battery"
 
@@ -51,6 +53,11 @@ def clean(database):
     with system_session() as db:
         db.execute(text("TRUNCATE users CASCADE"))
     get_redis().flushdb()
+
+
+@pytest.fixture(autouse=True)
+def sample_bank(monkeypatch):
+    monkeypatch.setattr("app.bank.PlaidProvider", SampleBank)
 
 
 @pytest.fixture
@@ -78,8 +85,8 @@ def run_worker():
 
 @pytest.fixture
 def connect_bank(run_worker):
-    def connect(client: TestClient, name: str = "Demo Bank") -> str:
-        body = {"public_token": "demo", "institution_name": name}
+    def connect(client: TestClient, name: str = "Sample Bank") -> str:
+        body = {"public_token": "sample", "institution_name": name}
         response = client.post("/api/connections", json=body)
         assert response.status_code == 201
         run_worker()
@@ -98,7 +105,7 @@ def add_transactions():
             connection = BankConnection(
                 id=uuid.uuid4(),
                 user_id=user_id,
-                provider="demo",
+                provider="plaid",
                 provider_item_id=str(uuid.uuid4()),
                 access_token_encrypted=b"",
                 institution_name="Test Bank",

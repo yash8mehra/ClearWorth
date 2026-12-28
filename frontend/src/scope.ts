@@ -8,7 +8,10 @@ export const ALL: Scope = { accountId: null, purpose: null };
 /** An account, with the bank or app it is at. */
 export type KnownAccount = Account & { place: string };
 
-export function allAccounts({ connections, own_accounts }: Connections): KnownAccount[] {
+export function allAccounts({
+  connections,
+  own_accounts,
+}: Pick<Connections, "connections" | "own_accounts">): KnownAccount[] {
   return [
     ...connections.flatMap((bank) =>
       bank.accounts.map((account) => ({ ...account, place: bank.institution_name })),

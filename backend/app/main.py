@@ -14,7 +14,6 @@ from app.routes import (
     auth,
     budgets,
     connections,
-    demo,
     goals,
     matches,
     outlook,
@@ -33,7 +32,6 @@ app = FastAPI(
 )
 app.include_router(auth.router)
 app.include_router(account.router)
-app.include_router(demo.router)
 app.include_router(connections.router)
 app.include_router(accounts.router)
 app.include_router(matches.router)

@@ -2,13 +2,13 @@ import datetime as dt
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
-from pydantic import AfterValidator, BaseModel, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 from app.config import get_settings
 from app.db import system_session
-from app.models import DEMO_DOMAIN, AuthSession, User
+from app.models import AuthSession, User
 from app.security import (
     hash_password,
     hash_session_token,
@@ -35,12 +35,9 @@ class LoginIn(BaseModel):
 
 
 class UserOut(BaseModel):
-    email: str
-    demo: bool
+    model_config = ConfigDict(from_attributes=True)
 
-    @classmethod
-    def of(cls, user: User) -> "UserOut":
-        return cls(email=user.email, demo=user.email.endswith(DEMO_DOMAIN))
+    email: str
 
 
 def signed_in_user(
@@ -107,7 +104,7 @@ def signup(body: SignupIn, request: Request, response: Response) -> UserOut:
     except IntegrityError:
         raise HTTPException(409, "An account with this email already exists. Log in.") from None
     start_session(user, response)
-    return UserOut.of(user)
+    return UserOut.model_validate(user)
 
 
 @router.post("/login")
@@ -119,7 +116,7 @@ def login(body: LoginIn, request: Request, response: Response) -> UserOut:
     if not verify_password(user.password_hash if user else None, body.password):
         raise HTTPException(401, "That email and password don't match.")
     start_session(user, response)
-    return UserOut.of(user)
+    return UserOut.model_validate(user)
 
 
 @router.post("/logout", status_code=204)
@@ -137,4 +134,4 @@ def logout(response: Response, clearworth_session: Annotated[str | None, Cookie(
 @router.get("/me")
 def me(user: SignedInUser) -> UserOut | None:
     """Null when nobody is logged in, which is not an error on the log in page."""
-    return UserOut.of(user) if user else None
+    return UserOut.model_validate(user) if user else None

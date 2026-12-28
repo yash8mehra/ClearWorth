@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { PlaidLinkOnSuccessMetadata, PlaidLinkOptions } from "react-plaid-link";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -25,6 +26,15 @@ import { App } from "./App";
 // The app loads this after logging in. Loading it here keeps that wait out of the first test.
 import "./HomePage";
 import "./LandingPage";
+
+// Plaid's sign-in window, for someone who picks a bank right away.
+vi.mock("react-plaid-link", () => ({
+  usePlaidLink: ({ onSuccess }: PlaidLinkOptions) => ({
+    ready: true,
+    open: () =>
+      onSuccess("public", { institution: { name: "Sample Bank" } } as PlaidLinkOnSuccessMetadata),
+  }),
+}));
 
 const checking = {
   id: "acc",
@@ -238,7 +248,7 @@ const savings = {
 function fakeApi({
   loggedIn = false,
   connected = false,
-  provider = "demo",
+  canConnect = true,
   status = "ok" as Connection["status"],
   historyStart = "2025-12-09",
   prediction = forecast,
@@ -250,10 +260,10 @@ function fakeApi({
   balanceReport = balances,
   imported = {} as Partial<ImportResult>,
 } = {}) {
-  let user = loggedIn ? { email: "ana@example.com", demo: false } : null;
+  let user = loggedIn ? { email: "ana@example.com" } : null;
   const bank: Connection = {
     id: "bank",
-    institution_name: "Demo Bank",
+    institution_name: "Sample Bank",
     status,
     last_synced_at: "2026-01-02T12:00:00Z",
     accounts: [checking],
@@ -282,14 +292,10 @@ function fakeApi({
     switch (`${init.method} ${path}`) {
       case "GET /api/auth/me":
         return reply(200, user);
-      case "POST /api/auth/demo":
-        user = { email: "1f@demo.invalid", demo: true };
-        connections.push(bank);
-        return reply(201, user);
       case "POST /api/auth/login":
         return reply(401, { detail: "That email and password don't match." });
       case "POST /api/auth/signup":
-        user = { email: JSON.parse(String(init.body)).email, demo: false };
+        user = { email: JSON.parse(String(init.body)).email };
         return reply(201, user);
       case "POST /api/account/delete": {
         const { password } = JSON.parse(String(init.body));
@@ -300,9 +306,9 @@ function fakeApi({
         return reply(204);
       }
       case "GET /api/connections":
-        return reply(200, { provider, connections, own_accounts: ownAccounts });
+        return reply(200, { can_connect: canConnect, connections, own_accounts: ownAccounts });
       case "POST /api/connections/link-token":
-        return reply(200, { link_token: "demo" });
+        return reply(200, { link_token: "link" });
       case "POST /api/connections":
         connections.push(bank);
         return reply(201, { id: "bank" });
@@ -405,7 +411,7 @@ it("goes from sign-up to seeing transactions", async () => {
   await user.type(await screen.findByLabelText("Email"), "ana@example.com");
   await user.type(screen.getByLabelText("Password"), "correct horse battery");
   await user.click(screen.getByRole("button", { name: "Create account" }));
-  await user.click(await screen.findByRole("button", { name: "Connect the demo bank" }));
+  await user.click(await screen.findByRole("button", { name: "Connect a bank" }));
 
   await user.click(await screen.findByRole("link", { name: "Transactions" }));
 
@@ -437,20 +443,28 @@ it("filters by account", async () => {
 it("says what to do when the bank sign-in has expired", async () => {
   fakeApi({ loggedIn: true, connected: true, status: "needs_reconnect" });
   const user = open("/");
-  await user.click(await screen.findByRole("link", { name: "Check Demo Bank" }));
+  await user.click(await screen.findByRole("link", { name: "Check Sample Bank" }));
   expect(await screen.findByText(/Sign-in expired/)).toBeVisible();
 });
 
-it("hides the second bank button in demo mode, and shows it with Plaid", async () => {
+it("only offers to connect a bank when that can work", async () => {
   fakeApi({ loggedIn: true, connected: true });
   open("/transactions");
-  await screen.findByRole("button", { name: /Everyday Checking/ });
-  expect(screen.queryByRole("button", { name: "Connect another bank" })).toBeNull();
+  expect(await screen.findByRole("button", { name: "Connect another bank" })).toBeVisible();
 
   cleanup();
-  fakeApi({ loggedIn: true, connected: true, provider: "plaid" });
+  fakeApi({ loggedIn: true, connected: true, canConnect: false });
   open("/transactions");
-  expect(await screen.findByRole("button", { name: "Connect another bank" })).toBeVisible();
+  await screen.findByRole("button", { name: /Everyday Checking/ });
+  expect(screen.queryByRole("button", { name: /^Connect/ })).toBeNull();
+});
+
+it("sends a new user to their files when no bank can be connected", async () => {
+  fakeApi({ loggedIn: true, canConnect: false });
+  const user = open("/");
+  await user.click(await screen.findByRole("link", { name: "Add an account" }));
+  expect(await screen.findByRole("region", { name: "Add an account" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: /^Connect/ })).toBeNull();
 });
 
 const region = async (name: string) => within(await screen.findByRole("region", { name }));
@@ -508,14 +522,6 @@ it("lists recurring bills with price changes and the next date", async () => {
   expect(await bills.findByText("Streamly")).toBeVisible();
   expect(bills.getByText("Was $15.99")).toBeVisible();
   expect(bills.getByText(/Next Feb 5$/)).toBeVisible();
-});
-
-it("opens a demo account with one click", async () => {
-  fakeApi({});
-  const user = open("/login");
-  await user.click(await screen.findByRole("button", { name: "Try a demo account" }));
-  expect(await screen.findByText("Demo account")).toBeVisible();
-  expect(await region("Balance")).toBeTruthy();
 });
 
 it("shows today's balance, and any other day with the arrow keys", async () => {
@@ -865,7 +871,7 @@ it("says when a removed budget couldn't be brought back, and lets you try again"
   expect(await budgets.findByText("$420.50 of $400.00")).toBeVisible();
 });
 
-it("lets a visitor play with the lake, and then opens the demo", async () => {
+it("lets a visitor play with the lake", async () => {
   pretendToday("2027-01-10");
   fakeApi();
   const user = open("/");
@@ -880,9 +886,6 @@ it("lets a visitor play with the lake, and then opens the demo", async () => {
 
   fireEvent.change(screen.getByRole("slider", { name: /^Each paycheck/ }), { target: { value: 0 } });
   expect(screen.getByText(/^The lake runs dry on Feb 1/)).toBeVisible();
-
-  await user.click(screen.getByRole("button", { name: "Try a demo account" }));
-  expect(await screen.findByText("Demo account")).toBeVisible();
 });
 
 it("deletes an account only with the password and a second yes", async () => {

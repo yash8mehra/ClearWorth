@@ -5,7 +5,7 @@ import { type Level, Water } from "./Water";
 const DAYS = 150;
 const AHEAD = 24;
 
-/** A made-up account with the same rhythm as the demo bank: pay twice a month, then rent. */
+/** A made-up account: pay twice a month, then rent. */
 function sample(): { levels: Level[]; dates: { step: number; text: string }[] } {
   const now = new Date();
   const levels: Level[] = [];

@@ -5,7 +5,7 @@ import { Link, Navigate, NavLink, Route, Routes } from "react-router";
 
 import { AccountPage } from "./AccountPage";
 import { AccountsPage } from "./AccountsPage";
-import { api, BANK_DATA, type Connections, type User } from "./api";
+import { api, BANK_DATA, type User } from "./api";
 import { ConnectBank } from "./ConnectBank";
 import { Footer } from "./Footer";
 import { ForecastPage } from "./ForecastPage";
@@ -79,7 +79,7 @@ export function HomePage({ user }: { user: User }) {
           Accounts
         </NavLink>
         <Link className="top-bar-email" to="/account">
-          {user.demo ? "Demo account" : user.email}
+          {user.email}
         </Link>
         <button className="log-out" onClick={() => logOut.mutate()}>
           <LogOut {...ICON} /> Log out
@@ -107,7 +107,7 @@ export function HomePage({ user }: { user: User }) {
               connected ? (
                 <Overview connections={data.connections} />
               ) : (
-                <Welcome provider={data.provider} />
+                <Welcome canConnect={data.can_connect} />
               )
             }
           />
@@ -136,23 +136,37 @@ export function HomePage({ user }: { user: User }) {
   );
 }
 
-function Welcome({ provider }: { provider: Connections["provider"] }) {
+function Welcome({ canConnect }: { canConnect: boolean }) {
   const goals = useGoals();
   return (
     <main className="welcome">
       <title>ClearWorth</title>
       <div className="welcome-text">
-        <h1>Connect a bank to see your transactions</h1>
-        <p>
-          {provider === "demo"
-            ? "This copy of ClearWorth uses a demo bank with made-up transactions."
-            : "You'll sign in through Plaid. ClearWorth never sees your bank password, and can't move money."}
-        </p>
-        <ConnectBank provider={provider} />
-        <p>
-          Money at a bank, PayPal and Cash App? <Link to="/accounts">Add each account</Link> with a
-          file you download from it, and see them together.
-        </p>
+        {canConnect ? (
+          <>
+            <h1>Connect a bank to see your transactions</h1>
+            <p>
+              You'll sign in through Plaid. ClearWorth never sees your bank password, and can't move
+              money.
+            </p>
+            <ConnectBank />
+            <p>
+              Money at a bank, PayPal and Cash App? <Link to="/accounts">Add each account</Link> with
+              a file you download from it, and see them together.
+            </p>
+          </>
+        ) : (
+          <>
+            <h1>Add an account to see your transactions</h1>
+            <p>
+              Money at a bank, PayPal and Cash App? Add each account with a file you download from
+              it, and see them together. No bank password needed.
+            </p>
+            <Link className="button" to="/accounts">
+              Add an account
+            </Link>
+          </>
+        )}
       </div>
       <div className="card">
         {goals.data && goals.data.goals.length > 0 ? <GoalsGlance /> : <LedgerPreview />}

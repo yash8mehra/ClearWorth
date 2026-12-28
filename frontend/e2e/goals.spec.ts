@@ -199,8 +199,8 @@ test("goals stay when the bank is disconnected", async ({ page }) => {
 
   await page.getByRole("link", { name: "Transactions" }).click();
   page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button", { name: "Disconnect Demo Bank" }).click();
-  await expect(page.getByRole("button", { name: "Connect the demo bank" })).toBeVisible();
+  await page.getByRole("button", { name: "Disconnect Sample Bank" }).click();
+  await expect(page.getByRole("button", { name: "Connect a bank" })).toBeVisible();
   // The summary moves to the welcome page while there is no bank.
   await expect(region(page, "Saving goals").getByText(before)).toBeVisible();
   await page.getByRole("link", { name: "Goals", exact: true }).click();

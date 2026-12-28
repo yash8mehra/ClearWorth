@@ -6,7 +6,6 @@ import { api } from "./api";
 import { Footer } from "./Footer";
 import { Logo } from "./Logo";
 import { PUBLIC_PAGES, SLOGAN } from "./site";
-import { useDemo } from "./useDemo";
 import { WaterPreview } from "./WaterPreview";
 
 const TEXT = {
@@ -37,13 +36,9 @@ export function AuthPage({ mode }: { mode: "signup" | "login" }) {
     onSuccess: (user) => queryClient.setQueryData(["me"], user),
   });
 
-  const demo = useDemo();
-  const error = demo.error ?? submit.error;
-
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    demo.reset();
     submit.mutate({ email: String(form.get("email")), password: String(form.get("password")) });
   }
 
@@ -92,23 +87,14 @@ export function AuthPage({ mode }: { mode: "signup" | "login" }) {
               <Link to="/privacy">privacy policy</Link>.
             </p>
           )}
-          {error && (
+          {submit.error && (
             <p className="error" role="alert">
-              {error.message}
+              {submit.error.message}
             </p>
           )}
           <button className="button" disabled={submit.isPending}>
             {text.action}
           </button>
-          <button
-            className="button button-secondary"
-            type="button"
-            disabled={demo.isPending}
-            onClick={() => demo.mutate()}
-          >
-            Try a demo account
-          </button>
-          <p className="hint">Two years of made-up transactions, with no sign-up</p>
           <p className="auth-other">
             {text.other} <Link to={text.otherPath}>{text.otherLink}</Link>
           </p>

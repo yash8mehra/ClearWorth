@@ -109,7 +109,7 @@ def test_starts_when_every_bank_has_history(ana, today, add_transactions):
     assert body["starts_with"] == "Test Bank"
 
 
-def test_demo_history_adds_up_to_the_balances_it_reports(ana, connect_bank):
+def test_sample_history_adds_up_to_the_balances_it_reports(ana, connect_bank):
     connect_bank(ana)
     accounts = ana.get("/api/connections").json()["connections"][0]["accounts"]
     by_type = {account["subtype"]: Decimal(account["current_balance"]) for account in accounts}
@@ -133,10 +133,10 @@ def test_demo_history_adds_up_to_the_balances_it_reports(ana, connect_bank):
 def test_later_syncs_keep_every_past_day_right(ana, connect_bank, run_worker, monkeypatch):
     # The bank's day can be behind the server's, and more transactions arrive before anyone looks.
     now = dt.datetime.now(dt.UTC).date()
-    monkeypatch.setattr("app.bank.demo_today", lambda: now - dt.timedelta(days=1))
+    monkeypatch.setattr("tests.sample_bank.sample_today", lambda: now - dt.timedelta(days=1))
     connection = connect_bank(ana)
     later = now + dt.timedelta(days=20)
-    monkeypatch.setattr("app.bank.demo_today", lambda: later)
+    monkeypatch.setattr("tests.sample_bank.sample_today", lambda: later)
     monkeypatch.setattr("app.routes.reports.server_today", lambda: later)
     ana.post(f"/api/connections/{connection}/sync")
     run_worker()

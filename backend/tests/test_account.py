@@ -74,13 +74,6 @@ def test_guessing_the_password_is_limited(signed_up):
     assert codes == [403] * 10 + [429]
 
 
-def test_a_demo_account_needs_no_password():
-    client = TestClient(app)
-    client.post("/api/auth/demo")
-    assert client.post("/api/account/delete", json={}).status_code == 204
-    assert client.get("/api/auth/me").json() is None
-
-
 @pytest.mark.parametrize(("code", "status"), [("ITEM_NOT_FOUND", 204), ("INTERNAL_ERROR", 502)])
 def test_keeps_the_account_when_the_bank_cannot_be_told(
     signed_up, connect_bank, monkeypatch, code, status

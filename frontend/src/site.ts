@@ -10,7 +10,7 @@ export const HOME: PublicPage = {
   path: "/",
   title: "ClearWorth: see how deep your money runs",
   description:
-    "See every account as one water level that rises with each paycheck and falls with each bill, with the next 30 days predicted. Try it with a demo account, no sign-up needed.",
+    "See every account as one water level that rises with each paycheck and falls with each bill, with the next 30 days predicted.",
 };
 
 export const PUBLIC_PAGES = {
@@ -18,7 +18,7 @@ export const PUBLIC_PAGES = {
     path: "/login",
     title: "Log in | ClearWorth",
     description:
-      "Log in to ClearWorth, or open a demo account with two years of made-up transactions and no sign-up.",
+      "Log in to ClearWorth to see your balance, bills, budgets and saving goals.",
   },
   signup: {
     path: "/signup",

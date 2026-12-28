@@ -14,10 +14,10 @@ import { say } from "./Toasts";
 
 type Open = { id: string; form: "edit" | "import" } | null;
 
-export function AccountsPage({ provider, connections, own_accounts }: Connections) {
+export function AccountsPage({ can_connect, connections, own_accounts }: Connections) {
   // One form at a time, so it is always clear which account it is about.
   const [open, setOpen] = useState<Open>(null);
-  const accounts = allAccounts({ provider, connections, own_accounts });
+  const accounts = allAccounts({ connections, own_accounts });
   const business = accounts.filter(({ purpose }) => purpose === "business").length;
   const shared = { open, setOpen };
 
@@ -84,15 +84,11 @@ export function AccountsPage({ provider, connections, own_accounts }: Connection
             </p>
             <AddAccount onAdded={(id) => setOpen({ id, form: "import" })} />
           </section>
-          {(provider === "plaid" || connections.length === 0) && (
+          {can_connect && (
             <section className="card" aria-labelledby="connect-bank">
               <h2 id="connect-bank">Or connect a bank</h2>
-              <p className="hint">
-                {provider === "demo"
-                  ? "This copy has a demo bank with made-up transactions."
-                  : "New transactions then arrive by themselves."}
-              </p>
-              <ConnectBank provider={provider} secondary={connections.length > 0} />
+              <p className="hint">New transactions then arrive by themselves.</p>
+              <ConnectBank secondary={connections.length > 0} />
             </section>
           )}
         </div>

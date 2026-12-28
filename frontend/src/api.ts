@@ -1,6 +1,6 @@
 import { isoDate, lastDayOf } from "./format";
 
-export type User = { email: string; demo: boolean };
+export type User = { email: string };
 
 export type Purpose = "personal" | "business";
 
@@ -82,7 +82,8 @@ export type Connection = {
 };
 
 export type Connections = {
-  provider: "plaid" | "demo";
+  /** False without Plaid's keys. Accounts can then only be added by hand. */
+  can_connect: boolean;
   connections: Connection[];
   /** Accounts that the user added and fills from files. */
   own_accounts: Account[];
@@ -447,7 +448,6 @@ export const api = {
 
   /** Null when nobody is logged in. */
   me: () => request<User | null>("GET", "/auth/me"),
-  tryDemo: () => request<User>("POST", "/auth/demo"),
   signUp: (email: string, password: string) =>
     request<User>("POST", "/auth/signup", { email, password }),
   logIn: (email: string, password: string) =>

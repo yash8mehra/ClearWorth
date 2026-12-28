@@ -12,7 +12,7 @@ test("the lake answers the sliders and the buoy", async ({ page }) => {
   await expect(page.getByText(/^The lake runs dry on /)).toBeVisible();
 });
 
-test("the dive draws its pictures on the way down, and the demo opens at its top", async ({ page }) => {
+test("the dive draws its pictures on the way down", async ({ page }) => {
   await page.goto("/");
   const payday = page.locator(".payday .big-figure");
   await expect(payday).toHaveText("$2,140.00");
@@ -26,10 +26,6 @@ test("the dive draws its pictures on the way down, and the demo opens at its top
   await expect(page.locator(".path-ends")).toHaveAttribute("opacity", "1");
   // Log in and Sign up stay in view all the way down.
   await expect(page.getByRole("link", { name: "Sign up" })).toBeInViewport();
-  await page.getByRole("button", { name: "Try a demo account" }).click();
-  await expect(page.getByRole("link", { name: "Demo account" })).toBeVisible();
-  // The dashboard starts at its top, not where the landing page was.
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
 
 test.describe("with less motion", () => {

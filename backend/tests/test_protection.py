@@ -31,7 +31,7 @@ def ana(signed_up):
 )
 def test_other_websites_cannot_send_changes(headers):
     client = TestClient(app)
-    for path in ("/api/auth/demo", "/api/auth/signup", "/api/auth/logout"):
+    for path in ("/api/auth/login", "/api/auth/signup", "/api/auth/logout"):
         response = client.post(path, json=CREDENTIALS, headers=headers)
         assert response.status_code == 403
     assert not client.cookies
@@ -71,7 +71,7 @@ def test_null_characters_are_refused_instead_of_crashing(ana):
     for name in ("search", "category"):
         assert ana.get("/api/transactions", params={name: "a\x00"}).status_code == 422
         assert ana.get("/api/transactions/export", params={name: "a\x00"}).status_code == 422
-    body = {"public_token": "demo", "institution_name": "Bank\x00"}
+    body = {"public_token": "sample", "institution_name": "Bank\x00"}
     assert ana.post("/api/connections", json=body).status_code == 422
 
 
@@ -84,7 +84,7 @@ def test_a_refused_password_is_not_repeated():
 
 
 def test_the_number_of_banks_is_limited(ana):
-    body = {"public_token": "demo", "institution_name": "Demo Bank"}
+    body = {"public_token": "sample", "institution_name": "Sample Bank"}
     codes = [
         ana.post("/api/connections", json=body).status_code for _ in range(MOST_CONNECTIONS + 1)
     ]
@@ -103,5 +103,5 @@ def test_refreshing_is_limited(ana, connect_bank):
 def test_a_sync_logs_no_bank_data(ana, connect_bank, caplog):
     with caplog.at_level(logging.DEBUG):
         connect_bank(ana)
-    for private in ("Harvest Market", "Payroll", "access-demo", "ana@example.com"):
+    for private in ("Harvest Market", "Payroll", "access-sample", "ana@example.com"):
         assert private not in caplog.text

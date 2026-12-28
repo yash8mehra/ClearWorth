@@ -5,17 +5,18 @@ from decimal import Decimal
 
 from sqlalchemy import delete, func, select, update
 
+from app.config import get_settings
 from app.db import system_session
 from app.models import Account, BankConnection, Transaction
 
 EMAIL = "ana@example.com"
 
 
-def test_demo_bank_connects_and_shows_transactions(signed_up, connect_bank):
+def test_a_bank_connects_and_shows_transactions(signed_up, connect_bank):
     client = signed_up("ana@example.com")
     connect_bank(client)
     body = client.get("/api/connections").json()
-    assert body["provider"] == "demo"
+    assert body["can_connect"]
     assert body["connections"][0]["status"] == "ok"
     assert {a["name"] for a in body["connections"][0]["accounts"]} == {
         "Everyday Checking",
@@ -23,6 +24,15 @@ def test_demo_bank_connects_and_shows_transactions(signed_up, connect_bank):
         "Rewards Card",
     }
     assert client.get("/api/transactions").json()["transactions"]
+
+
+def test_no_bank_can_be_connected_without_plaids_keys(signed_up, monkeypatch):
+    client = signed_up("ana@example.com")
+    monkeypatch.setattr(get_settings(), "plaid_client_id", "")
+    assert not client.get("/api/connections").json()["can_connect"]
+    assert client.post("/api/connections/link-token").status_code == 502
+    body = {"public_token": "sample", "institution_name": "Sample Bank"}
+    assert client.post("/api/connections", json=body).status_code == 502
 
 
 def test_pages_cover_every_transaction_once_in_order(signed_up, connect_bank):

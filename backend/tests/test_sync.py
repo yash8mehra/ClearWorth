@@ -55,7 +55,7 @@ def connection_id(signed_up, connect_bank):
     """A connection with no data yet, ready for a scripted bank."""
     client = signed_up("ana@example.com")
     created = client.post(
-        "/api/connections", json={"public_token": "demo", "institution_name": "Test Bank"}
+        "/api/connections", json={"public_token": "sample", "institution_name": "Test Bank"}
     )
     get_queue().empty()
     return uuid.UUID(created.json()["id"])
@@ -226,6 +226,26 @@ def test_scheduled_run_queues_every_reachable_connection(connection_id):
     sync.set_status(connection_id, "needs_reconnect")
     jobs.sync_all_job()
     assert len(get_queue()) == 0
+
+
+def test_a_bank_from_a_removed_provider_keeps_its_data_and_can_be_disconnected(
+    signed_up, connect_bank, run_worker
+):
+    ana = signed_up("ana@example.com")
+    old = connect_bank(ana)
+    before = saved()
+    with system_session() as db:
+        db.get(BankConnection, uuid.UUID(old)).provider = "gone"
+
+    jobs.sync_all_job()
+    assert len(get_queue()) == 0
+    ana.post(f"/api/connections/{old}/sync")
+    run_worker()
+    assert connection(uuid.UUID(old)).status == "error"
+    assert before and saved() == before
+
+    assert ana.delete(f"/api/connections/{old}").status_code == 204
+    assert saved() == {}
 
 
 def test_bank_token_is_encrypted_and_stays_out_of_the_queue(connection_id):

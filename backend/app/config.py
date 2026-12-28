@@ -21,7 +21,6 @@ class Settings(BaseSettings):
 
     # For each visitor's address.
     signups_per_hour: int = 20
-    demos_per_hour: int = 10
 
     plaid_client_id: str = ""
     plaid_secret: SecretStr = SecretStr("")
@@ -33,9 +32,9 @@ class Settings(BaseSettings):
         return self
 
     @property
-    def bank_provider(self) -> str:
-        """New connections use Plaid when its keys are set, and the demo bank otherwise."""
-        return "plaid" if self.plaid_client_id else "demo"
+    def can_connect_banks(self) -> bool:
+        """Without Plaid's keys, accounts can only be added by hand and filled from files."""
+        return bool(self.plaid_client_id)
 
 
 @lru_cache

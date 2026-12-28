@@ -6,7 +6,7 @@ import { AccountButton, ConnectionPanel } from "./ConnectionPanel";
 import { useScope } from "./scope";
 import { Transactions } from "./Transactions";
 
-export function TransactionsPage({ provider, connections, own_accounts }: Connections) {
+export function TransactionsPage({ can_connect, connections, own_accounts }: Connections) {
   const { accounts, account, picked, pick } = useScope();
   const groups = accounts.some(({ purpose }) => purpose === "business")
     ? [
@@ -59,10 +59,7 @@ export function TransactionsPage({ provider, connections, own_accounts }: Connec
               onSelect={pick}
             />
           ))}
-          {/* A second demo bank would only repeat the first one's merchants. */}
-          {provider === "plaid" && (
-            <ConnectBank provider={provider} secondary={connections.length > 0} />
-          )}
+          {can_connect && <ConnectBank secondary={connections.length > 0} />}
         </aside>
         <Transactions
           syncing={connections.some((connection) => connection.status === "syncing")}

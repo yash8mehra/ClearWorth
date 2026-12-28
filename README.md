@@ -10,8 +10,6 @@ A personal finance website. Sign up, connect a bank through [Plaid](https://plai
 - **Accounts:** connect a bank, or add any bank, PayPal or Cash App account with a CSV file you download from it. Name each one, mark it personal or business, and answer questions about possible transfers and duplicates.
 - **Transactions:** search, filter, fix a category for one charge or a whole merchant, and download a CSV.
 
-"Try a demo account" on the home page opens a private account with two years of made-up transactions. It is deleted within about a day.
-
 ## Run it
 
 You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and Python 3.
@@ -30,7 +28,7 @@ You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and P
 
    Set `WEB_PORT` in `.env` if port 8080 is taken.
 
-3. Open <http://localhost:8080>, and choose "Try a demo account", or create an account and connect the demo bank.
+3. Open <http://localhost:8080> and create an account. Then add an account with a CSV file from your bank, or set up Plaid's test banks as described next. Without Plaid's keys, files are the only way to add transactions.
 
 ### Use Plaid's test banks
 
@@ -63,7 +61,7 @@ flowchart LR
   api -- "queues a sync" --> redis[("Redis")]
   scheduler["Scheduler<br>every 6 hours"] --> redis
   redis --> worker["RQ worker"]
-  worker --> bank["Plaid sandbox<br>or the demo bank"]
+  worker --> bank["Plaid sandbox"]
   worker --> db
 ```
 
@@ -102,7 +100,7 @@ The math runs in the browser, in `loan.ts` and `whatif.ts`, so that results foll
 
 **Until payday.** Checking, minus the bills due from it before the next payday. A credit card that is regularly paid from checking counts too, as if what is owed on it now is paid in full on the usual date, because the bank doesn't say how much will be paid. Without a regular payment nothing is guessed, and the page says what is owed instead.
 
-Across 12 simulated demo accounts with 12 months each, next month's spending was off by 8.6% on average (6.6 to 10.5% for one account). A plain 6-month average does about as well (8.4%), and repeating last month does worse (11.1%). What the bills add is the date each one is due. The ranges held 77% of the months, against the 80% they aim for. Made-up data is more regular than real spending, so expect a wider miss on a real account.
+Across 12 simulated accounts with 12 months each, next month's spending was off by 8.6% on average (6.6 to 10.5% for one account). A plain 6-month average does about as well (8.4%), and repeating last month does worse (11.1%). What the bills add is the date each one is due. The ranges held 77% of the months, against the 80% they aim for. Made-up data is more regular than real spending, so expect a wider miss on a real account.
 
 **Fixing a category.** A correction is kept apart from the bank's own category, so a later sync never undoes it. When a pending charge posts, the bank replaces it with a new one, and the correction moves along if the bank says which charge it replaced. Choosing a category for the whole merchant also applies it to new charges, but leaves single corrections alone.
 
@@ -149,10 +147,10 @@ npm ci
 npm test
 ```
 
-The browser tests use the full app the way a person would, with Playwright. Run them against a second copy, because every test signs up for its own account and the usual limits would stop them. `copy.env` gives that copy higher limits, its own port, and the demo bank even when `.env` has Plaid keys:
+The browser tests use the full app the way a person would, with Playwright. Run them against a second copy, because every test signs up for its own account and the usual limits would stop them. `copy.env` gives that copy higher limits and its own port, and the second compose file puts a sample bank with made-up transactions in Plaid's place. That bank lives with the backend tests and isn't part of the app:
 
 ```
-docker compose -p clearworth-e2e --env-file .env --env-file frontend/e2e/copy.env up --build --detach --wait
+docker compose -p clearworth-e2e -f docker-compose.yml -f frontend/e2e/docker-compose.yml --env-file .env --env-file frontend/e2e/copy.env up --build --detach --wait
 cd frontend
 npx playwright install chromium
 npm run e2e

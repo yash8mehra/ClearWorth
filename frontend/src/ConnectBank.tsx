@@ -2,12 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { usePlaidLink } from "react-plaid-link";
 
-import { api, type Connections } from "./api";
+import { api } from "./api";
 import { say } from "./Toasts";
 
-type Props = { provider: Connections["provider"]; secondary?: boolean };
-
-export function ConnectBank({ provider, secondary = false }: Props) {
+export function ConnectBank({ secondary = false }: { secondary?: boolean }) {
   const queryClient = useQueryClient();
   const connect = useMutation({
     mutationFn: ({ publicToken, bank }: { publicToken: string; bank: string }) =>
@@ -17,16 +15,9 @@ export function ConnectBank({ provider, secondary = false }: Props) {
       say(`Connected ${bank}.`);
     },
   });
-  const start = useMutation({
-    mutationFn: api.linkToken,
-    onSuccess: ({ link_token }) => {
-      // The demo bank has no sign-in window to show.
-      if (provider === "demo") connect.mutate({ publicToken: link_token, bank: "Demo Bank" });
-    },
-  });
-  const linkToken = provider === "plaid" ? start.data?.link_token : undefined;
+  const start = useMutation({ mutationFn: api.linkToken });
+  const linkToken = start.data?.link_token;
   const error = start.error ?? connect.error;
-  const firstBank = provider === "demo" ? "Connect the demo bank" : "Connect a bank";
 
   return (
     <div className="connect">
@@ -38,7 +29,7 @@ export function ConnectBank({ provider, secondary = false }: Props) {
           start.mutate();
         }}
       >
-        {secondary ? "Connect another bank" : firstBank}
+        {secondary ? "Connect another bank" : "Connect a bank"}
       </button>
       {linkToken && (
         <PlaidWindow

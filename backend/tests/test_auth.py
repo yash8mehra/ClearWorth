@@ -9,7 +9,7 @@ from tests.conftest import PASSWORD
 
 def test_signup_starts_a_session(signed_up):
     client = signed_up("Ana@Example.com")
-    assert client.get("/api/auth/me").json() == {"email": "ana@example.com", "demo": False}
+    assert client.get("/api/auth/me").json() == {"email": "ana@example.com"}
 
 
 def test_password_and_session_token_are_stored_hashed(signed_up):

@@ -93,13 +93,13 @@ test("the forecast shows ranges and how far off it has been", async ({ page }) =
 
 test("disconnecting asks first, then removes the transactions", async ({ page }) => {
   await page.goto("/transactions");
-  const disconnect = page.getByRole("button", { name: "Disconnect Demo Bank" });
+  const disconnect = page.getByRole("button", { name: "Disconnect Sample Bank" });
   page.once("dialog", (dialog) => dialog.dismiss());
   await disconnect.click();
   await expect(page.locator(".row").first()).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
   await disconnect.click();
-  await expect(page.getByRole("button", { name: "Connect the demo bank" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect a bank" })).toBeVisible();
   const left = await (await page.request.get("/api/transactions")).json();
   expect(left.transactions).toEqual([]);
 });

@@ -1,14 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-import { newEmail, PASSWORD, region, signUp, signUpWithBank } from "./helpers";
+import { newEmail, PASSWORD, region, signUp, signUpWithBank, skipBankSignIn } from "./helpers";
 
 test("a new visitor signs up, connects the bank and sees transactions", async ({ page }) => {
+  await skipBankSignIn(page);
   await page.goto("/");
   await page.getByRole("link", { name: "Sign up" }).click();
   await page.getByLabel("Email").fill(newEmail());
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
-  await page.getByRole("button", { name: "Connect the demo bank" }).click();
+  await page.getByRole("button", { name: "Connect a bank" }).click();
   await expect(region(page, "Balance").getByText(/in the bank/)).toBeVisible();
   await page.getByRole("link", { name: "Transactions" }).click();
   await expect(page.getByText("Lakeside Studio Payroll").first()).toBeVisible();
@@ -67,29 +68,6 @@ test("goes back to the log in page when the login ends on the server", async ({ 
   await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
 });
 
-test("a demo account opens with a bank, budgets and goals, and nobody else's", async ({
-  page,
-  browser,
-}) => {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Try a demo account" }).click();
-  await expect(page.getByText("Demo account")).toBeVisible();
-  const summary = region(page, "Summary");
-  await expect(summary.getByText("Spent", { exact: true })).toBeVisible();
-  await expect(summary.getByText("1 of 2 reached.")).toBeVisible();
-
-  page.on("dialog", (dialog) => dialog.accept());
-  await page.getByRole("link", { name: "Goals", exact: true }).click();
-  await page.getByRole("button", { name: "Delete Trip to Lisbon" }).click();
-  await expect(region(page, "Trip to Lisbon")).toHaveCount(0);
-
-  const other = await (await browser.newContext()).newPage();
-  await other.goto("/login");
-  await other.getByRole("button", { name: "Try a demo account" }).click();
-  await other.getByRole("link", { name: "Goals", exact: true }).click();
-  await expect(region(other, "Trip to Lisbon")).toBeVisible();
-});
-
 test("says so when the server can't be reached, and recovers", async ({ page }) => {
   await signUp(page);
   await page.route("**/api/auth/me", (route) => route.abort());
@@ -97,7 +75,7 @@ test("says so when the server can't be reached, and recovers", async ({ page }) 
   await expect(page.getByRole("alert")).toContainText("Can't reach ClearWorth");
   await page.unroute("**/api/auth/me");
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByRole("button", { name: "Connect the demo bank" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect a bank" })).toBeVisible();
 });
 
 test("deletes an account for good, after asking for the password", async ({ page }) => {

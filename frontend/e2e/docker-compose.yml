@@ -1,0 +1,12 @@
+# Goes on top of docker-compose.yml for the copy that the browser tests use. It starts the same
+# programs through backend/tests/sample_bank.py, which stands in for Plaid. The app's own image
+# doesn't have that file, so no other copy can use it.
+services:
+  api:
+    command: sh -c "alembic upgrade head && exec python -m tests.sample_bank uvicorn app.main:app --host 0.0.0.0 --proxy-headers --forwarded-allow-ips='*' --no-access-log"
+    volumes: &tests
+      - ./backend/tests:/app/tests:ro
+
+  worker:
+    command: python -m tests.sample_bank rq worker sync --with-scheduler
+    volumes: *tests

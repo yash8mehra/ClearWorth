@@ -16,9 +16,8 @@ x-backend: &backend
     # Off, because this setup is served over plain http on your own computer. Turn it on in
     # .env for a public copy, which has https.
     COOKIE_SECURE: ${COOKIE_SECURE:-false}
-    # For each visitor's address. The browser tests raise them for their own copy.
+    # For each visitor's address. The browser tests raise it for their own copy.
     SIGNUPS_PER_HOUR: ${SIGNUPS_PER_HOUR:-20}
-    DEMOS_PER_HOUR: ${DEMOS_PER_HOUR:-10}
 
 services:
   db:
