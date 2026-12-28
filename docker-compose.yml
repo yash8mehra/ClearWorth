@@ -88,6 +88,34 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
+  # Lets you click through the tables in a browser. It only starts when you ask for it by name,
+  # with `docker compose up -d viewer`, and only this computer can open it. See the README.
+  viewer:
+    image: adminer:5
+    profiles: [viewer]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [inside]
+    ports:
+      - "127.0.0.1:${VIEWER_PORT:-8081}:8080"
+    depends_on:
+      viewer-role: { condition: service_completed_successfully }
+
+  # Creates the read-only login that the viewer uses, then stops.
+  viewer-role:
+    image: postgres:18-alpine
+    profiles: [viewer]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [inside]
+    entrypoint: psql -h db -U postgres -d clearworth -q -f /viewer_role.sql
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./scripts/viewer_role.sql:/viewer_role.sql:ro
+    depends_on:
+      db: { condition: service_healthy }
+
 # The website is what the outside world talks to, so it can reach the API and nothing else.
 networks:
   inside:

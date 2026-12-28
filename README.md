@@ -41,6 +41,18 @@ You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and P
 
 ClearWorth only talks to Plaid's sandbox, so it can't reach a real bank account.
 
+### Look inside the database
+
+While ClearWorth is running, start the database viewer:
+
+```
+docker compose up -d viewer
+```
+
+Open <http://localhost:8081/?pgsql=db&username=viewer&db=clearworth&ns=public>. The password is the `POSTGRES_PASSWORD` value in `.env`. Click "select" next to a table on the left to see its rows.
+
+Keep the username as `viewer`. That login can read everyone's rows but can't change any. The viewer only answers on your own computer, and a plain `docker compose up` never starts it. Set `VIEWER_PORT` in `.env` if port 8081 is taken. Turn it off with `docker compose stop viewer`.
+
 ## How it works
 
 ```mermaid
