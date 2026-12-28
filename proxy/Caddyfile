@@ -1,0 +1,20 @@
+{
+	admin off
+	servers {
+		# HTTP/3 would need another open port.
+		protocols h1 h2
+	}
+	# An address can hold what someone searched for, and headers hold cookies.
+	log {
+		format filter {
+			request>uri regexp \?.* ""
+			request>headers delete
+		}
+	}
+}
+
+{$SITE_URL} {
+	# Caddy replaces any X-Forwarded-For that a visitor sends with their real address.
+	# nginx.conf only believes it on this port.
+	reverse_proxy web:8082
+}

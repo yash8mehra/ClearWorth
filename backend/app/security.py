@@ -3,6 +3,7 @@
 import datetime as dt
 import hashlib
 import secrets
+import threading
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
@@ -13,17 +14,22 @@ from app.config import get_settings
 from app.queue import get_redis
 
 _hasher = PasswordHasher()
+# Every hash takes 64 MB while it runs. Without this, one visitor who sends many logins at once
+# could use up the memory of a small server. The others wait their turn, for a moment.
+_hashing = threading.BoundedSemaphore(4)
 # Checked when an email is unknown, so that both cases take the same time.
 _UNKNOWN_USER_HASH = _hasher.hash(secrets.token_urlsafe())
 
 
 def hash_password(password: str) -> str:
-    return _hasher.hash(password)
+    with _hashing:
+        return _hasher.hash(password)
 
 
 def verify_password(password_hash: str | None, password: str) -> bool:
     try:
-        _hasher.verify(password_hash or _UNKNOWN_USER_HASH, password)
+        with _hashing:
+            _hasher.verify(password_hash or _UNKNOWN_USER_HASH, password)
     except (VerificationError, InvalidHashError):
         return False
     return password_hash is not None

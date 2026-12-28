@@ -126,10 +126,9 @@ docker compose exec api python -m app.visits
 
 ## Put it online
 
-A public copy needs a proxy or host in front of it that handles https and sends `X-Forwarded-Proto`. Visitors who arrive over http are then sent to https. Set these in `.env`:
+[ONLINE.md](ONLINE.md) has every step for a small server: creating it, starting ClearWorth, updating it and backing it up.
 
-- `SITE_URL`: the public address, such as `https://clearworth.example`. It goes into link previews and the sitemap when the website is built.
-- `COOKIE_SECURE=true`: only send the login cookie over https.
+`docker-compose.online.yml` adds what a public copy needs. [Caddy](https://caddyserver.com) stands in front of the website, gets the https certificate and tells nginx who each visitor is, so that everyone has limits of their own. It says so on a port that isn't published, and addresses that visitors make up are ignored. This setup also only sends the login cookie over https, keeps the logs small, and leaves out any Plaid keys.
 
 ## Test it
 
@@ -159,3 +158,5 @@ npm run e2e
 ```
 
 `docker compose -p clearworth-e2e down --volumes` removes that copy again. Your own copy and its data are not touched.
+
+`scripts/online_test.py` checks the public setup: https, and that made-up addresses don't get around the limits. The end of `ci.yml` shows how to run it.

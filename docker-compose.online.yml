@@ -1,0 +1,55 @@
+# What a public copy has on top of docker-compose.yml. ONLINE.md says how to use it.
+
+x-logging: &logging
+  # Docker keeps logs forever otherwise, until the disk is full.
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+x-backend: &backend
+  <<: *logging
+  environment:
+    COOKIE_SECURE: "true"
+    # Empty on purpose: visitors only get the demo bank.
+    PLAID_CLIENT_ID: ""
+    PLAID_SECRET: ""
+
+services:
+  # The only part that the internet can reach. It gets a certificate for the address by itself,
+  # renews it, and sends visitors who come over http to https.
+  proxy:
+    <<: *logging
+    build: ./proxy
+    restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    networks: [outside]
+    environment:
+      SITE_URL: ${SITE_URL:?Set SITE_URL in .env, such as https://clearworth.example}
+    ports:
+      # Only IPv4. Docker would hide the address of IPv6 visitors, so they'd share one limit.
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+    volumes:
+      - certificates:/data
+    depends_on: [web]
+
+  web:
+    <<: *logging
+    build:
+      args:
+        CONTACT_EMAIL: ${CONTACT_EMAIL:?Set CONTACT_EMAIL in .env, for the privacy page}
+    networks: [outside]
+
+  api: *backend
+  worker: *backend
+  scheduler: *backend
+  db: *logging
+  redis: *logging
+
+networks:
+  outside:
+
+volumes:
+  certificates:

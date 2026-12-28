@@ -16,6 +16,7 @@ function Legal({ title, heading, children }: { title: string; heading: string; c
 }
 
 export function PrivacyPage() {
+  const contact = import.meta.env.VITE_CONTACT_EMAIL;
   return (
     <Legal title={PUBLIC_PAGES.privacy.title} heading="Privacy policy">
       <p>
@@ -84,9 +85,20 @@ export function PrivacyPage() {
         <li>
           You can delete your whole account on the Account page, which is linked at the bottom of
           every page once you log in. That ends access to your banks and deletes everything above
-          right away, except lines already in the web server's log.
+          right away, except lines already in the web server's log and backups of the database.
+          Backups are deleted after 7 days.
         </li>
       </ul>
+
+      {contact && (
+        <>
+          <h2>Contact</h2>
+          <p>
+            Questions about your data, or something you want deleted? Write to{" "}
+            <a href={`mailto:${contact}`}>{contact}</a>.
+          </p>
+        </>
+      )}
 
       <h2>Changes</h2>
       <p>If this policy changes, the date at the top changes with it.</p>

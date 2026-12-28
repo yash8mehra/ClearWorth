@@ -1,6 +1,9 @@
 """Protections that apply to every route."""
 
 import logging
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,6 +13,7 @@ from sqlalchemy.exc import DBAPIError
 from app.db import system_session
 from app.main import app
 from app.routes.connections import MOST_CONNECTIONS, SYNCS_PER_HOUR
+from app.security import hash_password, verify_password
 
 CREDENTIALS = {"email": "ana@example.com", "password": "correct horse battery"}
 
@@ -105,3 +109,26 @@ def test_a_sync_logs_no_bank_data(ana, connect_bank, caplog):
         connect_bank(ana)
     for private in ("Harvest Market", "Payroll", "access-demo", "ana@example.com"):
         assert private not in caplog.text
+
+
+def test_many_logins_at_once_do_not_use_up_the_memory(monkeypatch):
+    """Each password check takes 64 MB while it runs, so only a few may run together."""
+    lock = threading.Lock()
+    running = most = 0
+
+    def slow(*_):
+        nonlocal running, most
+        with lock:
+            running += 1
+            most = max(most, running)
+        time.sleep(0.02)
+        with lock:
+            running -= 1
+
+    monkeypatch.setattr("argon2.PasswordHasher.verify", slow)
+    monkeypatch.setattr("argon2.PasswordHasher.hash", slow)
+    with ThreadPoolExecutor(20) as pool:
+        for _ in range(10):
+            pool.submit(verify_password, "hash", "password")
+            pool.submit(hash_password, "password")
+    assert 1 < most <= 4

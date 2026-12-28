@@ -25,6 +25,7 @@ import { App } from "./App";
 // The app loads this after logging in. Loading it here keeps that wait out of the first test.
 import "./HomePage";
 import "./LandingPage";
+import { PrivacyPage } from "./LegalPages";
 
 const checking = {
   id: "acc",
@@ -813,6 +814,21 @@ it("sends a page that needs an account to the login", async () => {
   fakeApi();
   open("/spending");
   expect(await screen.findByRole("heading", { name: "Log in" })).toBeVisible();
+});
+
+it("shows a contact address on the privacy page only when there is one", async () => {
+  vi.stubEnv("VITE_CONTACT_EMAIL", "");
+  const page = render(<PrivacyPage />);
+  expect(screen.queryByRole("heading", { name: "Contact" })).not.toBeInTheDocument();
+  page.unmount();
+
+  vi.stubEnv("VITE_CONTACT_EMAIL", "hello@clearworth.example");
+  render(<PrivacyPage />);
+  expect(screen.getByRole("link", { name: "hello@clearworth.example" })).toHaveAttribute(
+    "href",
+    "mailto:hello@clearworth.example",
+  );
+  vi.unstubAllEnvs();
 });
 
 it("opens the legal pages from the footer, and the logo leads home", async () => {

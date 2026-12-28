@@ -84,5 +84,13 @@ jobs:
       - run: npm run e2e
         working-directory: frontend
         env: { BASE_URL: "http://localhost:8080" }
+      # The same copy again, set up the way a public one is.
+      - run: |
+          docker compose -f docker-compose.yml -f docker-compose.online.yml up --build --detach --wait --wait-timeout 180
+          python3 scripts/online_test.py clearworth https://clearworth.localhost
+        env:
+          SITE_URL: https://clearworth.localhost
+          CONTACT_EMAIL: hello@clearworth.example
+          DEMOS_PER_HOUR: 2
       - if: failure()
         run: docker compose logs --no-color --tail 100
