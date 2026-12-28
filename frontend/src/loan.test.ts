@@ -108,6 +108,12 @@ describe("says what is wrong", () => {
     expect(solve({ payment: 595 }).payments).toHaveLength(60);
   });
 
+  it("flags a payment that is close, but leaves a huge last one", () => {
+    const house = { price: 300000, months: 360 };
+    expect(problem({ ...house, payment: 1986 })).toMatchObject({ kind: "conflict", payment: 1995.91 });
+    expect(solve({ ...house, payment: 1995 }).payments.at(-1)).toBe(3102.44);
+  });
+
   it("flags payments that don't add up to the loan, or add up to too much", () => {
     expect(problem({ apr: null, payment: 400 })).toEqual({
       kind: "payments_too_small",

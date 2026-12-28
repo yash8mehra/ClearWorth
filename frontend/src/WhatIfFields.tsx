@@ -180,6 +180,8 @@ export function ChangeForm({ change, onChange, onRemove, today, shown, currency 
             {money(read.loan.payment, currency)} a month for {months(read.loan.months)}.{" "}
             {money(read.loan.interest, currency)} of interest in total. Paid off in{" "}
             {shortMonth(paidOff(change.start, read.loan, today), true)}.
+            {read.loan.payments.at(-1)! > read.loan.payment * 1.02 &&
+              ` The last payment is larger, at ${money(read.loan.payments.at(-1)!, currency)}.`}
           </p>
         )}
         {read.loan?.borrowed === 0 && <p>Paid in full, so there is no loan.</p>}

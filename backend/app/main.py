@@ -9,6 +9,7 @@ from app.config import get_settings
 from app.db import system_session
 from app.queue import get_redis
 from app.routes import (
+    account,
     auth,
     budgets,
     connections,
@@ -29,6 +30,7 @@ app = FastAPI(
     openapi_url="/api/openapi.json" if docs else None,
 )
 app.include_router(auth.router)
+app.include_router(account.router)
 app.include_router(demo.router)
 app.include_router(connections.router)
 app.include_router(transactions.router)

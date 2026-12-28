@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-import { Contact } from "./Footer";
 import { PUBLIC_PAGES } from "./site";
 
 const UPDATED = "December 27, 2026";
@@ -76,17 +75,14 @@ export function PrivacyPage() {
         </li>
         <li>Budgets, goals and plans stay until you delete them.</li>
         <li>
-          There is no button yet for deleting a whole account. Disconnecting your banks and deleting
-          your goals, budgets and plans leaves your email, your password hash, and any category
-          rules.
+          You can delete your whole account on the Account page, which is linked at the bottom of
+          every page once you log in. That ends access to your banks and deletes everything above
+          right away, except lines already in the web server's log.
         </li>
       </ul>
 
-      <h2>Questions</h2>
-      <p>
-        Ask through <Contact />. Please don't put personal or financial details in a public message.
-        If this policy changes, the date at the top changes with it.
-      </p>
+      <h2>Changes</h2>
+      <p>If this policy changes, the date at the top changes with it.</p>
     </Legal>
   );
 }
@@ -129,11 +125,8 @@ export function TermsPage() {
         for losses that come from using it. Nothing here takes away rights that the law gives you.
       </p>
 
-      <h2>Changes and questions</h2>
-      <p>
-        These terms can change, and the date at the top shows when they last did. Ask anything
-        through <Contact />.
-      </p>
+      <h2>Changes</h2>
+      <p>These terms can change, and the date at the top shows when they last did.</p>
     </Legal>
   );
 }

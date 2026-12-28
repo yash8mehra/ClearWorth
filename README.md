@@ -9,7 +9,7 @@ A personal finance website. Sign up, connect a bank through [Plaid](https://plai
 - **Goals:** what you are saving for, how far along each goal is, and what to put aside a month to get there in time.
 - **Transactions:** search, filter, fix a category for one charge or a whole merchant, and download a CSV.
 
-"Try a demo account" on the log in page opens a private account with two years of made-up transactions. It is deleted within about a day.
+"Try a demo account" on the home page opens a private account with two years of made-up transactions. It is deleted within about a day.
 
 ## Run it
 
@@ -56,7 +56,7 @@ flowchart LR
 
 | Part | Built with |
 | --- | --- |
-| Website | React, TypeScript, Vite, served by nginx |
+| Website | React, TypeScript, Vite, served by nginx. GSAP and Lenis move the landing page |
 | API | Python, FastAPI, SQLAlchemy |
 | Database | Postgres, with Alembic migrations |
 | Background work | RQ on Redis: one worker and one scheduler |
@@ -93,6 +93,10 @@ Across 12 simulated demo accounts with 12 months each, next month's spending was
 
 **Other protections.** Requests that change something are refused when they come from another website. Logging in, signing up and calls to the bank are limited. A content security policy only lets the site's own scripts and Plaid's run. Search terms, names and amounts stay out of the logs, and browsers are told not to keep copies of the answers. The website's container can reach the API, but not the database or the queue. CI fails when a library has a known vulnerability.
 
+**Landing page.** The lake at the top is worked out from four sliders by `lake.ts`, and GSAP glides the drawing from the old numbers to the new ones. Below it, each picture is a function of how far you have scrolled, from 0 to 1. The two motion libraries are only downloaded on this page, and people who ask their device for less motion get the finished pictures. The numbers in those pictures are samples.
+
+**Deleting an account.** The Account page asks for the password, ends ClearWorth's access at every bank, and then deletes the user. Every other table hangs off the user, so the database removes the rest in the same step. If a bank can't be reached, nothing is deleted, so no bank stays connected without an account to end it from.
+
 **Public pages.** The build writes a separate HTML file for each page that anyone can open, with its own title, description and link preview, because search engines and chat apps don't wait for scripts. The list is in `frontend/src/site.ts`, and `sitemap.xml` and `robots.txt` come from it too. Any other address is a real 404.
 
 **Visit counts.** Opening a page adds one to that page's number for the day in Redis. Nothing about the visitor is kept, so there is no analytics company and no cookie banner. See the last 30 days with:
@@ -107,8 +111,6 @@ A public copy needs a proxy or host in front of it that handles https and sends 
 
 - `SITE_URL`: the public address, such as `https://clearworth.example`. It goes into link previews and the sitemap when the website is built.
 - `COOKIE_SECURE=true`: only send the login cookie over https.
-
-To show a contact email in the footer and on the legal pages, fill in `CONTACT_EMAIL` in `frontend/src/site.ts`. Until then they link to this project's issues.
 
 ## Test it
 

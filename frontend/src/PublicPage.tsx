@@ -15,7 +15,7 @@ export function PublicPage({ loggedIn, children }: { loggedIn: boolean; children
         </Link>
       </header>
       {children}
-      <Footer />
+      <Footer loggedIn={loggedIn} />
     </>
   );
 }

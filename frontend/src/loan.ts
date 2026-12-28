@@ -172,8 +172,10 @@ export function solveLoan(input: LoanInput): LoanResult {
   }
 
   const expected = monthlyPayment(borrowed, input.apr!, input.months!);
+  // Over a long loan, a payment that is a little too low adds up to thousands at the end.
+  const last = schedule(borrowed, input.apr!, input.months!, payment).at(-1)!;
   // People round a payment to the dollar, and lenders round in their own ways.
-  if (Math.abs(payment - expected) > Math.max(1, expected * 0.005)) {
+  if (Math.abs(payment - expected) > Math.max(1, expected * 0.005) || last > payment * 2) {
     const enough = payment * input.months! >= borrowed;
     const apr = enough ? findApr(borrowed, input.months!, payment) : null;
     return {

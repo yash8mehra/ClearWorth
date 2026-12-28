@@ -310,6 +310,7 @@ export const api = {
   logIn: (email: string, password: string) =>
     request<User>("POST", "/auth/login", { email, password }),
   logOut: () => request<void>("POST", "/auth/logout"),
+  deleteAccount: (password: string) => request<void>("POST", "/account/delete", { password }),
 
   connections: () => request<Connections>("GET", "/connections"),
   linkToken: () => request<{ link_token: string }>("POST", "/connections/link-token"),

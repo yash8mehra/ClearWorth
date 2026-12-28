@@ -9,6 +9,7 @@ import {
   type DraftMoney,
   draftOf,
   goalDates,
+  goalTiming,
   inputOf,
   newChange,
   paidOff,
@@ -231,6 +232,15 @@ it("moves goals by what is left over, one after the other", () => {
   const { current, whatIf } = results([readChange(cost({ amount: "250" }), null).change!]);
   expect(goalDates(goals, 5000, current)).toEqual(["2026-03-10", "2026-04-10", null]);
   expect(goalDates(goals, 5000, whatIf)).toEqual(["2026-05-10", "2026-07-10", null]);
+});
+
+it("only calls a goal late when the time shown reaches its date", () => {
+  // One year from 2026-01-10.
+  const { current } = results([]);
+  expect(goalTiming("2026-06-01", "2026-05-10", current)).toBe("in_time");
+  expect(goalTiming("2026-05-01", "2026-05-10", current)).toBe("late");
+  expect(goalTiming("2027-01-10", null, current)).toBe("late");
+  expect(goalTiming("2029-12-01", null, current)).toBe("unknown");
 });
 
 it("counts from today when a start has passed, and says so", () => {

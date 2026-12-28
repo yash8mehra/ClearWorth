@@ -168,16 +168,21 @@ def sync_now(connection_id: uuid.UUID, user: CurrentUser) -> None:
     enqueue_sync(connection_id)
 
 
-@router.delete("/{connection_id}", status_code=204)
-def disconnect(connection_id: uuid.UUID, user: CurrentUser) -> None:
-    """Revoke access at the bank, then delete the connection and everything from it."""
-    with user_session(user.id) as db:
-        connection = _find(db, user.id, connection_id)
+def end_bank_access(connection: BankConnection) -> None:
+    """Tell the bank provider that ClearWorth may no longer read this connection."""
     try:
         get_provider(connection.provider).remove(decrypt_token(connection.access_token_encrypted))
     except BankError as error:
         if error.code not in ALREADY_REMOVED:
             raise _bank_unavailable(error) from None
+
+
+@router.delete("/{connection_id}", status_code=204)
+def disconnect(connection_id: uuid.UUID, user: CurrentUser) -> None:
+    """Revoke access at the bank, then delete the connection and everything from it."""
+    with user_session(user.id) as db:
+        connection = _find(db, user.id, connection_id)
+    end_bank_access(connection)
     with user_session(user.id) as db:
         # Goals outlive the account they follow, so they keep its last balance.
         db.execute(

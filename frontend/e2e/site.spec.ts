@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { region, signUpWithBank } from "./helpers";
 
-const PAGES = ["/", "/spending", "/forecast", "/what-if", "/goals", "/transactions"];
+const PAGES = ["/", "/spending", "/forecast", "/what-if", "/goals", "/transactions", "/account"];
 
 test("no page breaks the content policy or logs an error", async ({ page }) => {
   const problems: string[] = [];
@@ -51,7 +51,18 @@ test("public pages say what they are, and wrong addresses are a 404", async ({ r
   expect((await page.goto("/no-such-page"))?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "This page drifted off" })).toBeVisible();
   await page.getByRole("link", { name: "Back to ClearWorth" }).click();
-  await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "See how deep your money runs" })).toBeVisible();
+});
+
+test("a slash at the end is dropped, and never leads to another website", async ({ request }) => {
+  const page = await request.get("/privacy/", { maxRedirects: 0 });
+  expect(page.status()).toBe(301);
+  expect(page.headers()["location"]).toBe("/privacy");
+  for (const path of ["/%5Cevil.test/", "/%5C%5Cevil.test/", "/%2F%5Cevil.test/"]) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(404);
+    expect(response.headers()["location"], path).toBeUndefined();
+  }
 });
 
 test("a public copy only answers over https", async ({ request }) => {
@@ -92,7 +103,7 @@ test.describe("on a small phone", () => {
       ]);
       expect(content, what).toBeLessThanOrEqual(screen!);
     };
-    for (const path of ["/login", "/signup", "/privacy", "/terms", "/no-such-page"]) {
+    for (const path of ["/", "/login", "/signup", "/privacy", "/terms", "/no-such-page"]) {
       await page.goto(path);
       await fits(path);
     }

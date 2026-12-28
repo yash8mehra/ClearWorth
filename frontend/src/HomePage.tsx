@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChartColumn, House, List, LogOut, Split, Target, TrendingUp } from "lucide-react";
 import { useEffect } from "react";
-import { Navigate, NavLink, Route, Routes } from "react-router";
+import { Link, Navigate, NavLink, Route, Routes } from "react-router";
 
+import { AccountPage } from "./AccountPage";
 import { api, BANK_DATA, type Connections, type User } from "./api";
 import { ConnectBank } from "./ConnectBank";
 import { Footer } from "./Footer";
@@ -16,7 +17,6 @@ import { NotFound } from "./NotFound";
 import { Overview } from "./Overview";
 import { APP_PATHS } from "./site";
 import { SpendingPage } from "./SpendingPage";
-import { Toasts } from "./Toasts";
 import { TransactionsPage } from "./TransactionsPage";
 import { WhatIfPage } from "./WhatIfPage";
 
@@ -75,7 +75,9 @@ export function HomePage({ user }: { user: User }) {
             ))}
           </nav>
         )}
-        <p className="top-bar-email">{user.demo ? "Demo account" : user.email}</p>
+        <Link className="top-bar-email" to="/account">
+          {user.demo ? "Demo account" : user.email}
+        </Link>
         <button className="log-out" onClick={() => logOut.mutate()}>
           <LogOut {...ICON} /> Log out
         </button>
@@ -99,6 +101,7 @@ export function HomePage({ user }: { user: User }) {
           {/* Goals and plans can be kept by hand, so they don't need a bank. */}
           <Route path="/goals" element={<GoalsPage />} />
           <Route path="/what-if" element={<WhatIfPage connections={[]} />} />
+          <Route path="/account" element={<AccountPage user={user} />} />
           {APP_PATHS.map((path) => (
             <Route key={path} path={path} element={<Navigate to="/" replace />} />
           ))}
@@ -114,13 +117,13 @@ export function HomePage({ user }: { user: User }) {
           <Route path="/forecast" element={<ForecastPage />} />
           <Route path="/what-if" element={<WhatIfPage connections={data.connections} />} />
           <Route path="/goals" element={<GoalsPage />} />
+          <Route path="/account" element={<AccountPage user={user} />} />
           <Route path="/transactions" element={<TransactionsPage {...data} />} />
           {LOGGED_IN_ALREADY}
           <Route path="*" element={<NotFound />} />
         </Routes>
       )}
-      <Footer />
-      <Toasts />
+      <Footer loggedIn />
     </>
   );
 }

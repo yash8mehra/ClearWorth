@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
@@ -20,6 +20,7 @@ import type {
 import { App } from "./App";
 // The app loads this after logging in. Loading it here keeps that wait out of the first test.
 import "./HomePage";
+import "./LandingPage";
 
 const checking = {
   id: "acc",
@@ -240,6 +241,14 @@ function fakeApi({
       case "POST /api/auth/signup":
         user = { email: JSON.parse(String(init.body)).email, demo: false };
         return reply(201, user);
+      case "POST /api/account/delete": {
+        const { password } = JSON.parse(String(init.body));
+        if (password !== "correct horse battery") {
+          return reply(403, { detail: "That password isn't right. Nothing was deleted." });
+        }
+        user = null;
+        return reply(204);
+      }
       case "GET /api/connections":
         return reply(200, { provider, connections });
       case "POST /api/connections/link-token":
@@ -339,7 +348,7 @@ it("goes from sign-up to seeing transactions", async () => {
 
 it("explains a failed login", async () => {
   fakeApi();
-  const user = open("/");
+  const user = open("/login");
   await user.type(await screen.findByLabelText("Email"), "ana@example.com");
   await user.type(screen.getByLabelText("Password"), "wrong");
   await user.click(screen.getByRole("button", { name: "Log in" }));
@@ -743,7 +752,7 @@ it("opens the legal pages from the footer, and the logo leads home", async () =>
   await user.click(screen.getByRole("link", { name: "Privacy" }));
   expect(screen.getByRole("heading", { name: "Privacy policy" })).toBeVisible();
   await user.click(screen.getByRole("link", { name: "ClearWorth" }));
-  expect(await screen.findByRole("heading", { name: "Log in" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: /^See how deep/ })).toBeVisible();
 });
 
 it("confirms a change that was saved", async () => {
@@ -752,4 +761,42 @@ it("confirms a change that was saved", async () => {
   const budgets = await region("Budgets");
   await user.click(await budgets.findByRole("button", { name: "Remove Food and drink budget" }));
   expect(await screen.findByText("Removed the Food and drink budget.")).toBeVisible();
+});
+
+it("lets a visitor play with the lake, and then opens the demo", async () => {
+  pretendToday("2027-01-10");
+  fakeApi();
+  const user = open("/");
+  const buoy = await screen.findByRole("slider", { name: "Day to look at" });
+  expect(buoy).toHaveAttribute("aria-valuetext", "Today, $2,400");
+  buoy.focus();
+  await user.keyboard("{ArrowRight}");
+  expect(buoy).toHaveAttribute("aria-valuenow", "1");
+  expect(screen.getByText(/in six months/)).toBeVisible();
+
+  fireEvent.change(screen.getByRole("slider", { name: /^Each paycheck/ }), { target: { value: 0 } });
+  expect(screen.getByText(/^The lake runs dry on Feb 1/)).toBeVisible();
+
+  await user.click(screen.getAllByRole("button", { name: "Try a demo account" })[0]!);
+  expect(await screen.findByText("Demo account")).toBeVisible();
+});
+
+it("deletes an account only with the password and a second yes", async () => {
+  const calls = fakeApi({ loggedIn: true, connected: true });
+  const confirm = vi.fn(() => false);
+  vi.stubGlobal("confirm", confirm);
+  const user = open("/account");
+  const password = await screen.findByLabelText("Your password");
+  await user.type(password, "wrong");
+  await user.click(screen.getByRole("button", { name: "Delete account" }));
+  expect(calls).not.toContain("POST /api/account/delete");
+
+  confirm.mockReturnValue(true);
+  await user.click(screen.getByRole("button", { name: "Delete account" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Nothing was deleted.");
+  await user.clear(password);
+  await user.type(password, "correct horse battery");
+  await user.click(screen.getByRole("button", { name: "Delete account" }));
+  expect(await screen.findByText("Your account was deleted.")).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Log in" })).toBeVisible();
 });

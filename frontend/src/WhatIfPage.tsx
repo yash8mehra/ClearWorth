@@ -18,6 +18,7 @@ import {
   type DraftScenario,
   EMPTY_SCENARIO,
   goalDates,
+  goalTiming,
   inputOf,
   newChange,
   readAssumptions,
@@ -622,7 +623,8 @@ function GoalEffect({ results, start, currency, years }: GoalProps) {
         <>
           <ul className="rows">
             {goals.map((goal, n) => {
-              const late = goal.target_date && (then[n] === null || then[n]! > goal.target_date);
+              const picked = goal.target_date;
+              const timing = picked && goalTiming(picked, then[n]!, results.whatIf);
               return (
                 <li key={goal.id} className="goal-effect">
                   <span className="row-title">{goal.name}</span>
@@ -631,10 +633,11 @@ function GoalEffect({ results, start, currency, years }: GoalProps) {
                       ? `${name(then[n]!)}, the same as now`
                       : `${name(then[n]!)} instead of ${name(now[n]!).replace("Not", "not")}`}
                   </span>
-                  {goal.target_date && (
-                    <span className={late ? "error" : "hint"}>
-                      {late ? "Later than" : "In time for"} the {shortDate(goal.target_date)} you
-                      picked
+                  {picked && (
+                    <span className={timing === "late" ? "error" : "hint"}>
+                      {timing === "unknown"
+                        ? `The graph ends before the ${shortDate(picked)} you picked, so it can't tell yet`
+                        : `${timing === "late" ? "Later than" : "In time for"} the ${shortDate(picked)} you picked`}
                     </span>
                   )}
                 </li>

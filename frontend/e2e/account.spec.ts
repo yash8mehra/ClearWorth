@@ -4,7 +4,7 @@ import { newEmail, PASSWORD, region, signUp, signUpWithBank } from "./helpers";
 
 test("a new visitor signs up, connects the bank and sees transactions", async ({ page }) => {
   await page.goto("/");
-  await expect(page).toHaveURL("/login");
+  await page.getByRole("link", { name: "Log in" }).click();
   await page.getByRole("link", { name: "Create an account" }).click();
   await page.getByLabel("Email").fill(newEmail());
   await page.getByLabel("Password").fill(PASSWORD);
@@ -99,4 +99,23 @@ test("says so when the server can't be reached, and recovers", async ({ page }) 
   await page.unroute("**/api/auth/me");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("button", { name: "Connect the demo bank" })).toBeVisible();
+});
+
+test("deletes an account for good, after asking for the password", async ({ page }) => {
+  const email = await signUpWithBank(page);
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.goto("/");
+  await page.getByRole("contentinfo").getByRole("link", { name: "Account" }).click();
+  await page.getByLabel("Your password").fill("not my password");
+  await page.getByRole("button", { name: "Delete account" }).click();
+  await expect(page.getByRole("alert")).toContainText("Nothing was deleted.");
+  await page.getByLabel("Your password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Delete account" }).click();
+  await expect(page.getByText("Your account was deleted.")).toBeVisible();
+
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByRole("alert")).toHaveText("That email and password don't match.");
 });

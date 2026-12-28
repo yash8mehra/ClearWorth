@@ -378,6 +378,17 @@ export function goalDates(goals: Goal[], start: number, { steps }: Projection): 
   });
 }
 
+/** Whether a goal is reached by the date picked for it. Unknown when the projection ends before
+ * that date without reaching it. */
+export function goalTiming(
+  picked: string,
+  reached: string | null,
+  { steps }: Projection,
+): "in_time" | "late" | "unknown" {
+  if (reached !== null) return reached > picked ? "late" : "in_time";
+  return picked > steps.at(-1)!.date ? "unknown" : "late";
+}
+
 /** When a loan is paid off, counted from its start or from today if that has passed. */
 export function paidOff(start: string, loan: Loan, today: string): string {
   return addMonths(start < today ? today : start, loan.payments.length);

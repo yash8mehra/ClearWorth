@@ -6,6 +6,7 @@ import { api } from "./api";
 import { Footer } from "./Footer";
 import { Logo } from "./Logo";
 import { PUBLIC_PAGES } from "./site";
+import { useDemo } from "./useDemo";
 import { WaterPreview } from "./WaterPreview";
 
 const TEXT = {
@@ -36,10 +37,7 @@ export function AuthPage({ mode }: { mode: "signup" | "login" }) {
     onSuccess: (user) => queryClient.setQueryData(["me"], user),
   });
 
-  const demo = useMutation({
-    mutationFn: api.tryDemo,
-    onSuccess: (user) => queryClient.setQueryData(["me"], user),
-  });
+  const demo = useDemo();
   const error = demo.error ?? submit.error;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {

@@ -2,9 +2,6 @@
 
 export const REPOSITORY = "https://github.com/yash8mehra/ClearWorth";
 
-/** Shown in the footer and on the legal pages once it is filled in. */
-export const CONTACT_EMAIL: string | null = null;
-
 export type PublicPage = { path: string; title: string; description: string };
 
 export const HOME: PublicPage = {
@@ -43,4 +40,4 @@ export const PUBLIC_PAGES = {
 export const NOT_FOUND_TITLE = "Page not found | ClearWorth";
 
 /** Pages that need a login. */
-export const APP_PATHS = ["/spending", "/forecast", "/what-if", "/goals", "/transactions"];
+export const APP_PATHS = ["/spending", "/forecast", "/what-if", "/goals", "/transactions", "/account"];

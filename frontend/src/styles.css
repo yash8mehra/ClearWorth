@@ -384,6 +384,7 @@ svg {
 
 .top-bar-email {
   overflow: hidden;
+  padding: 0.5rem 0;
   margin-left: auto;
   color: var(--sky-text);
   font-size: 0.875rem;
@@ -2180,6 +2181,377 @@ a.wordmark {
   text-align: center;
 }
 
+.account-page {
+  max-width: calc(44rem + 2 * var(--edge));
+}
+
+.account-page .card > * + .goal-form {
+  margin-top: 1.25rem;
+}
+
+.button-danger {
+  color: white;
+  background: var(--out);
+}
+
+.button-danger:not(:disabled):hover {
+  background: #a83820;
+}
+
+/* The landing page: a lake to play with, then a dive under it. The gauge and the yellow sounding
+   line run down the same edge the whole way. */
+
+.landing {
+  --gauge: max(4rem, (100vw - 75rem) / 2);
+
+  overflow-x: clip;
+  color: white;
+  background: var(--sky);
+}
+
+.landing :focus-visible {
+  outline-color: var(--sun);
+}
+
+.landing .error {
+  color: var(--out-dark);
+}
+
+.landing-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  align-items: start;
+  gap: 0 4rem;
+  padding-top: clamp(1rem, 4vh, 3.5rem);
+}
+
+.landing-pitch {
+  display: grid;
+  justify-items: start;
+  gap: 1.25rem;
+  padding-left: var(--gauge);
+}
+
+.landing-pitch h1 {
+  max-width: 16ch;
+  font-size: clamp(2.75rem, 5.4vw, 5.25rem);
+  font-weight: 750;
+  font-stretch: 78%;
+  letter-spacing: -0.02em;
+  line-height: 0.95;
+}
+
+.landing-pitch p {
+  max-width: 30rem;
+  color: var(--sky-text);
+  font-size: 1.125rem;
+}
+
+.lake-controls {
+  display: grid;
+  gap: 1.125rem;
+  padding: 0.5rem var(--edge) 0 0;
+}
+
+.lake-controls .hint {
+  color: var(--sky-text);
+}
+
+.lake-controls label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 1rem;
+  color: var(--sky-text);
+}
+
+.lake-value {
+  color: white;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.lake-controls input {
+  --track: linear-gradient(
+    to right,
+    #74d3c4 var(--part),
+    rgb(255 255 255 / 0.22) var(--part)
+  );
+
+  grid-column: 1 / -1;
+  height: 1.75rem;
+  padding: 0;
+  appearance: none;
+  background: none;
+  border: 0;
+  cursor: grab;
+}
+
+.lake-controls input:active {
+  cursor: grabbing;
+}
+
+.lake-controls input::-webkit-slider-runnable-track {
+  height: 6px;
+  background: var(--track);
+  border-radius: 3px;
+}
+
+.lake-controls input::-moz-range-track {
+  height: 6px;
+  background: var(--track);
+  border-radius: 3px;
+}
+
+.lake-controls input::-webkit-slider-thumb {
+  width: 1.375rem;
+  height: 1.375rem;
+  margin-top: -8px;
+  appearance: none;
+  background: var(--sun);
+  border: 0;
+  border-radius: 50%;
+}
+
+.lake-controls input::-moz-range-thumb {
+  width: 1.375rem;
+  height: 1.375rem;
+  background: var(--sun);
+  border: 0;
+  border-radius: 50%;
+}
+
+.lake-outcome {
+  grid-column: 1 / -1;
+  padding: 1.25rem var(--edge) 0 var(--gauge);
+  color: var(--sky-text);
+  font-size: 1.125rem;
+}
+
+.lake-outcome strong {
+  color: white;
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-stretch: 85%;
+}
+
+.play-lake {
+  grid-column: 1 / -1;
+  min-width: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+/* The outline keeps the words readable over any colour of water. */
+.water :is(.lake-label, .lake-month) {
+  paint-order: stroke;
+  stroke: var(--sky);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.water .lake-label {
+  fill: white;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.water .lake-month {
+  fill: white;
+}
+
+.dive {
+  position: relative;
+  overflow: clip;
+}
+
+/* The gauge carries on from the lake. */
+.dive::before {
+  position: absolute;
+  inset: 0 auto 0 calc(var(--gauge) - 14px);
+  width: 14px;
+  background: repeating-linear-gradient(var(--sky-text) 0 1.5px, transparent 1.5px 5rem);
+  border-right: 1.5px solid var(--sky-text);
+  content: "";
+  opacity: 0.6;
+}
+
+/* It stays halfway down the screen while the page moves past, so it seems to sink. */
+.sounding {
+  position: sticky;
+  z-index: 1;
+  top: 50svh;
+  width: 22px;
+  height: 0;
+  margin-left: calc(var(--gauge) - 12px);
+}
+
+.sounding::before {
+  position: absolute;
+  bottom: 0;
+  left: 10px;
+  width: 2px;
+  height: 50svh;
+  background: var(--sun);
+  content: "";
+}
+
+.sounding svg {
+  display: block;
+}
+
+.depth {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  gap: 2rem 5rem;
+  min-height: 92svh;
+  padding: 5rem var(--edge) 5rem calc(var(--gauge) + 3.5rem);
+}
+
+.sounding + .depth {
+  background: #115c66;
+}
+
+.sounding + .depth + .depth {
+  background: #0c4650;
+}
+
+.sounding + .depth + .depth + .depth {
+  background: #083843;
+}
+
+.depth h2,
+.lake-floor h2 {
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  font-weight: 700;
+  font-stretch: 82%;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.depth-text p {
+  max-width: 32rem;
+  margin-top: 1rem;
+  color: #d3e6e4;
+  font-size: 1.125rem;
+}
+
+.payday {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 2.5rem;
+}
+
+.tank {
+  position: relative;
+  min-height: 22rem;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.tank span {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#74d3c4 25%, #45b3a9 25% 50%, #279391 50% 75%, #19767c 75%);
+}
+
+.payday .big-figure {
+  font-variant-numeric: tabular-nums;
+}
+
+.depth-note {
+  color: #d3e6e4;
+}
+
+.payday .rows {
+  margin-top: 1.5rem;
+}
+
+.payday .rows > li {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.625rem 0;
+  border-color: var(--sky-rule);
+}
+
+.depth .water text {
+  fill: #d3e6e4;
+}
+
+.depth .water .path-ends text {
+  fill: white;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.depth-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin-top: 1rem;
+  color: #d3e6e4;
+  font-size: 0.875rem;
+}
+
+.depth-key li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.depth-key span {
+  width: 1.25rem;
+  height: 0.875rem;
+  border-radius: 2px;
+}
+
+.depth-key .key-hatch {
+  background: repeating-linear-gradient(135deg, #74d3c4 0 2px, rgb(116 211 196 / 0.2) 2px 6px);
+}
+
+.depth-key .key-line {
+  height: 4px;
+  background: white;
+}
+
+.depth-key .key-missed {
+  background: var(--out-dark);
+}
+
+.depth-key .key-dashes {
+  height: 0;
+  border-top: 2px dashed white;
+  border-radius: 0;
+}
+
+.depth-key .key-water {
+  background: #279391;
+}
+
+.lake-floor {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 1rem;
+  min-height: 70svh;
+  padding: 5rem var(--edge) 5rem calc(var(--gauge) + 3.5rem);
+  background: var(--sky);
+}
+
+.lake-floor p {
+  max-width: 34rem;
+  color: var(--sky-text);
+  font-size: 1.125rem;
+}
+
+.landing ~ .site-footer {
+  color: var(--sky-text);
+  background: var(--sky);
+  border-top: 1px solid var(--sky-rule);
+}
+
 .toasts {
   position: fixed;
   z-index: 2;
@@ -2318,9 +2690,77 @@ a.wordmark {
   }
 }
 
+@media (max-width: 64rem) {
+  .landing-hero,
+  .depth {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-pitch,
+  .lake-outcome {
+    padding-inline: var(--edge);
+  }
+
+  /* The sliders sit under the lake, so a thumb doesn't cover what it changes. */
+  .lake-controls {
+    order: 1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: 1rem 1.5rem;
+    padding: 1.25rem var(--edge) 2rem calc(var(--gauge) + 1.5rem);
+    background: #19767c;
+  }
+
+  .lake-controls :is(label, .hint) {
+    color: white;
+  }
+
+  .lake-controls .hint {
+    grid-column: 1 / -1;
+  }
+
+  .depth {
+    align-content: center;
+    padding-left: calc(var(--gauge) + 1.5rem);
+  }
+
+  .lake-floor {
+    padding-left: calc(var(--gauge) + 1.5rem);
+  }
+}
+
 @media (max-width: 40rem) {
   :root {
     --edge: 1.25rem;
+  }
+
+  .dive {
+    --gauge: 1.25rem;
+  }
+
+  .landing-pitch {
+    gap: 0.875rem;
+  }
+
+  .landing-pitch p,
+  .lake-outcome,
+  .depth-text p,
+  .lake-floor p {
+    font-size: 1rem;
+  }
+
+  .lake-outcome strong {
+    font-size: 1.25rem;
+  }
+
+  .lake-controls {
+    padding-left: var(--edge);
+    font-size: 0.875rem;
+  }
+
+  .payday {
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    gap: 1.25rem;
   }
 
   .top-bar {
