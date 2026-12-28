@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { api, BANK_DATA, type Connection } from "./api";
+import { type Account, api, BANK_DATA, type Connection } from "./api";
 import { money } from "./format";
 import { say } from "./Toasts";
 
@@ -10,7 +10,7 @@ type Props = {
   onSelect: (accountId: string) => void;
 };
 
-function statusText({ status, last_synced_at }: Connection): string {
+export function bankStatus({ status, last_synced_at }: Connection): string {
   if (status === "syncing") return "Getting transactions…";
   if (status === "error") return "Couldn't update. Try refreshing.";
   if (status === "needs_reconnect") return "Sign-in expired. Disconnect, then connect again.";
@@ -20,6 +20,52 @@ function statusText({ status, last_synced_at }: Connection): string {
 }
 
 export function ConnectionPanel({ connection, selectedId, onSelect }: Props) {
+  const failed = connection.status === "error" || connection.status === "needs_reconnect";
+  return (
+    <section className="bank">
+      <h2>{connection.institution_name}</h2>
+      <p className={failed ? "hint error" : "hint"} role="status">
+        {bankStatus(connection)}
+      </p>
+      {connection.accounts.map((account) => (
+        <AccountButton
+          key={account.id}
+          account={account}
+          selected={account.id === selectedId}
+          onSelect={onSelect}
+        />
+      ))}
+      <BankActions connection={connection} />
+    </section>
+  );
+}
+
+type ButtonProps = {
+  account: Account;
+  selected: boolean;
+  onSelect: (accountId: string) => void;
+};
+
+export function AccountButton({ account, selected, onSelect }: ButtonProps) {
+  return (
+    <button className="account" aria-pressed={selected} onClick={() => onSelect(account.id)}>
+      <span>
+        {account.name}{" "}
+        {account.mask && <span className="account-mask">ending {account.mask}</span>}
+        {account.purpose === "business" && <span className="tag">Business</span>}
+      </span>
+      {account.current_balance !== null && (
+        <span className="account-balance">
+          {money(Number(account.current_balance), account.currency)}
+          {account.type === "credit" && " owed"}
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** Refreshes a bank, or disconnects it. */
+export function BankActions({ connection }: { connection: Connection }) {
   const queryClient = useQueryClient();
   const reload = () => queryClient.invalidateQueries({ queryKey: ["connections"] });
   const refresh = useMutation({
@@ -36,7 +82,6 @@ export function ConnectionPanel({ connection, selectedId, onSelect }: Props) {
   });
   const bank = connection.institution_name;
   const error = refresh.error ?? disconnect.error;
-  const failed = connection.status === "error" || connection.status === "needs_reconnect";
 
   function onDisconnect() {
     if (window.confirm(`Disconnect ${bank}? Its accounts and transactions will be deleted.`)) {
@@ -45,30 +90,7 @@ export function ConnectionPanel({ connection, selectedId, onSelect }: Props) {
   }
 
   return (
-    <section className="bank">
-      <h2>{bank}</h2>
-      <p className={failed ? "hint error" : "hint"} role="status">
-        {statusText(connection)}
-      </p>
-      {connection.accounts.map((account) => (
-        <button
-          key={account.id}
-          className="account"
-          aria-pressed={account.id === selectedId}
-          onClick={() => onSelect(account.id)}
-        >
-          <span>
-            {account.name}{" "}
-            {account.mask && <span className="account-mask">ending {account.mask}</span>}
-          </span>
-          {account.current_balance !== null && (
-            <span className="account-balance">
-              {money(Number(account.current_balance), account.currency)}
-              {account.type === "credit" && " owed"}
-            </span>
-          )}
-        </button>
-      ))}
+    <>
       <div className="bank-actions">
         <button
           className="link-button"
@@ -92,6 +114,6 @@ export function ConnectionPanel({ connection, selectedId, onSelect }: Props) {
           {error.message}
         </p>
       )}
-    </section>
+    </>
   );
 }

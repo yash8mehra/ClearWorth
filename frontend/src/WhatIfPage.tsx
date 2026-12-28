@@ -26,6 +26,7 @@ import {
   type Results,
   sameDraft,
 } from "./plan";
+import { ALL } from "./scope";
 import { useWidth } from "./useWidth";
 import { Water } from "./Water";
 import {
@@ -74,8 +75,8 @@ function useDraft(): [Draft, SetDraft] {
 
 export function WhatIfPage({ connections }: { connections: Connection[] }) {
   const balances = useQuery({
-    queryKey: [BANK_DATA, "balances", null],
-    queryFn: () => api.balances(null),
+    queryKey: [BANK_DATA, "balances", ALL],
+    queryFn: () => api.balances(ALL),
   });
   const saved = useQuery({ queryKey: SAVED, queryFn: api.whatIf });
   const error = (!balances.data && balances.error) || (!saved.data && saved.error);
@@ -151,7 +152,7 @@ function Planner({ balances, saved, connections }: PlannerProps) {
   const asks = bank.balance === null || bank.usual === null;
   const waiting = connections.some(({ status }) => status === "syncing");
   // Only accounts in the same currency could have been added.
-  const missing = balances.left_out.filter(({ balance }) => Number(balance) !== 0);
+  const missing = balances.left_out.filter(({ balance, reason }) => reason === "unknown" || Number(balance) !== 0);
 
   const assumptionsCard = (
     <AssumptionsCard

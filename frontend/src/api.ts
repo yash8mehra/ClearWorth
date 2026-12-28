@@ -2,15 +2,74 @@ import { isoDate, lastDayOf } from "./format";
 
 export type User = { email: string; demo: boolean };
 
+export type Purpose = "personal" | "business";
+
 export type Account = {
   id: string;
+  /** The user's name for it if they gave one, and the bank's otherwise. */
   name: string;
+  bank_name: string;
+  purpose: Purpose;
+  /** Such as PayPal. Null for an account that came with a bank connection. */
+  institution: string | null;
   mask: string | null;
   type: string;
   subtype: string | null;
   current_balance: string | null;
+  /** The day an added account's balance is from. */
+  balance_date: string | null;
   currency: string | null;
+  transactions: number;
+  first_date: string | null;
+  last_date: string | null;
 };
+
+export type AccountInput = { name: string; purpose: Purpose; balance: string | null };
+export type NewAccount = AccountInput & {
+  institution: string;
+  kind: "checking" | "savings" | "credit card" | "wallet";
+};
+
+/** What a file added, or would add. */
+export type ImportResult = {
+  /** The provider whose columns the file has. Null for plain columns. */
+  institution: string | null;
+  first_date: string;
+  last_date: string;
+  added: number;
+  already_here: number;
+  /** How many of those the file corrects, such as a payment that was pending. */
+  changed: number;
+  /** Saved from an earlier file, and failed or cancelled since. */
+  removed: number;
+  /** Whether money in and money out were switched. */
+  flipped: boolean;
+  day_first: boolean | null;
+  /** Its dates also fit the other way around. */
+  dates_unclear: boolean;
+  left_out: { reason: string; count: number }[];
+  currency: string;
+  money_in: string;
+  money_out: string;
+  balance: string | null;
+  balance_date: string | null;
+  transfers: number;
+  duplicates: number;
+  to_check: number;
+  /** Another account that already has most of the same transactions. */
+  same_as: string | null;
+};
+
+/** Null for `flip` and `day_first` does what the account's last file did. */
+export type ImportInput = {
+  text: string;
+  flip: boolean | null;
+  day_first: boolean | null;
+  preview: boolean;
+};
+
+/** Which accounts a report is about. Both null means all of them. */
+export type Scope = { accountId: string | null; purpose: Purpose | null };
 
 export type ConnectionStatus = "syncing" | "ok" | "needs_reconnect" | "error";
 
@@ -22,7 +81,48 @@ export type Connection = {
   accounts: Account[];
 };
 
-export type Connections = { provider: "plaid" | "demo"; connections: Connection[] };
+export type Connections = {
+  provider: "plaid" | "demo";
+  connections: Connection[];
+  /** Accounts that the user added and fills from files. */
+  own_accounts: Account[];
+};
+
+export type MatchSide = {
+  id: string;
+  account_id: string;
+  account_name: string;
+  date: string;
+  name: string;
+  amount: string;
+  currency: string | null;
+};
+
+/** Two transactions that may be one movement of money. */
+export type Match = {
+  id: string;
+  kind: "transfer" | "duplicate";
+  first: MatchSide;
+  second: MatchSide;
+};
+
+/** Money that came in from another of the user's accounts, without a line for it there. */
+export type Unpaired = {
+  account_name: string;
+  other_name: string;
+  merchant: string;
+  currency: string | null;
+  total: string;
+  first_date: string;
+  last_date: string;
+  ids: string[];
+};
+
+/** Two accounts with mostly the same transactions, so everything in them counts twice. */
+export type SameAccount = { first_name: string; second_name: string };
+
+export type ToCheck = { matches: Match[]; unpaired: Unpaired[]; same_accounts: SameAccount[] };
+export type Kind = "income" | "spending" | "not_counted";
 
 export type Transaction = {
   id: string;
@@ -37,10 +137,29 @@ export type Transaction = {
   category: string | null;
   bank_category: string | null;
   pending: boolean;
+  /** How the reports count it. */
+  kind: Kind;
+  /** The bank's own words, when they say more than the name. */
+  description: string | null;
+  /** The card or bank that paid, when it wasn't this account's balance. */
+  paid_from: string | null;
+  /** The transaction in another account that it belongs with. */
+  match: {
+    id: string;
+    kind: "transfer" | "duplicate";
+    status: "sure" | "unsure" | "confirmed" | "rejected";
+    account_name: string;
+    name: string;
+    date: string;
+    /** For a duplicate, whether this is the line that counts. */
+    this_counts: boolean;
+  } | null;
 };
 
 export type TransactionPage = {
   transactions: Transaction[];
+  /** Everything that fits the filters, not only this page. Empty after the first page. */
+  sums: { currency: string | null; count: number; money_in: string; money_out: string }[];
   next_date: string | null;
   next_id: string | null;
 };
@@ -56,6 +175,14 @@ export type MonthSummary = {
   not_counted_out: string;
   /** What went into savings accounts, minus what came out. Null without such an account. */
   to_savings: string | null;
+  /** Each account's part. Together they are the totals above. */
+  accounts: {
+    account_id: string;
+    income: string;
+    spending: string;
+    not_counted_in: string;
+    not_counted_out: string;
+  }[];
 };
 
 export type Summary = {
@@ -91,10 +218,11 @@ export type BalancePoint = {
 };
 
 export type LeftOut = {
+  account_id: string;
   name: string;
   mask: string | null;
   balance: string | null;
-  reason: "type" | "currency" | "history";
+  reason: "type" | "unknown" | "currency" | "history";
 };
 
 export type Balances = {
@@ -161,11 +289,14 @@ export type Tip = {
 };
 
 export type TransactionFilter = {
-  accountId: string | null;
+  scope: Scope;
   search: string;
   category: string | null;
+  kind: Kind | null;
   /** The first day of a month, to show only that month. */
   month: string | null;
+  /** The first day of a later month, to show everything from `month` through it. */
+  until: string | null;
 };
 
 export type Budget = { category: string; limit: string };
@@ -282,21 +413,33 @@ function errorMessage(text: string): string {
   return "Something went wrong on our side. Try again in a moment.";
 }
 
+function setScope(query: URLSearchParams, { accountId, purpose }: Scope) {
+  if (accountId) query.set("account_id", accountId);
+  if (purpose) query.set("purpose", purpose);
+}
+
 /** What the transaction list and the download are both narrowed to. */
 function filterQuery(filter: TransactionFilter): URLSearchParams {
   const query = new URLSearchParams();
-  if (filter.accountId) query.set("account_id", filter.accountId);
+  setScope(query, filter.scope);
   if (filter.search) query.set("search", filter.search);
   if (filter.category) query.set("category", filter.category);
+  if (filter.kind) query.set("kind", filter.kind);
   if (filter.month) {
     query.set("first_date", filter.month);
-    query.set("last_date", lastDayOf(filter.month));
+    query.set("last_date", lastDayOf(filter.until ?? filter.month));
   }
   return query;
 }
 
 /** The visitor's own date decides which month is the current one. */
 const today = () => `today=${isoDate(new Date())}`;
+
+function report<T>(name: string, scope: Scope): Promise<T> {
+  const query = new URLSearchParams(today());
+  setScope(query, scope);
+  return request<T>("GET", `/reports/${name}?${query}`);
+}
 
 export const api = {
   /** Adds one to a page's count for today. Nothing about the visitor is sent along. */
@@ -319,6 +462,18 @@ export const api = {
   refresh: (id: string) => request<void>("POST", `/connections/${id}/sync`),
   disconnect: (id: string) => request<void>("DELETE", `/connections/${id}`),
 
+  addAccount: (account: NewAccount) =>
+    request<{ id: string }>("POST", `/accounts?${today()}`, account),
+  changeAccount: (id: string, account: AccountInput) =>
+    request<void>("PUT", `/accounts/${id}?${today()}`, account),
+  removeAccount: (id: string) => request<void>("DELETE", `/accounts/${id}`),
+  importFile: (id: string, file: ImportInput) =>
+    request<ImportResult>("POST", `/accounts/${id}/import?${today()}`, file),
+  toCheck: () => request<ToCheck>("GET", "/matches"),
+  answerMatch: (id: string, same: boolean) => request<void>("PUT", `/matches/${id}`, { same }),
+  answerUnpaired: (ids: string[], transfer: boolean) =>
+    request<void>("PUT", "/matches/unpaired", { ids, transfer }),
+
   transactions: (filter: TransactionFilter, after?: TransactionPage) => {
     const query = filterQuery(filter);
     if (after?.next_date && after.next_id) {
@@ -336,16 +491,12 @@ export const api = {
       whole_merchant,
     }),
 
-  summary: () => request<Summary>("GET", `/reports/summary?${today()}`),
-  recurring: () => request<Recurring>("GET", `/reports/recurring?${today()}`),
-  balances: (accountId: string | null) =>
-    request<Balances>(
-      "GET",
-      `/reports/balances?${today()}${accountId ? `&account_id=${accountId}` : ""}`,
-    ),
-  forecast: () => request<Forecast>("GET", `/reports/forecast?${today()}`),
-  upcoming: () => request<Upcoming>("GET", `/reports/upcoming?${today()}`),
-  tips: () => request<{ currency: string | null; tips: Tip[] }>("GET", `/reports/tips?${today()}`),
+  summary: (scope: Scope) => report<Summary>("summary", scope),
+  recurring: (scope: Scope) => report<Recurring>("recurring", scope),
+  balances: (scope: Scope) => report<Balances>("balances", scope),
+  forecast: (scope: Scope) => report<Forecast>("forecast", scope),
+  upcoming: (scope: Scope) => report<Upcoming>("upcoming", scope),
+  tips: (scope: Scope) => report<{ currency: string | null; tips: Tip[] }>("tips", scope),
 
   budgets: () => request<{ budgets: Budget[]; categories: string[] }>("GET", "/budgets"),
   setBudget: (category: string, limit: string) =>

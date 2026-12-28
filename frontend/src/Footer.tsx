@@ -1,11 +1,13 @@
 import { Link } from "react-router";
 
-import { REPOSITORY } from "./site";
+import { REPOSITORY, SLOGAN } from "./site";
 
 export function Footer({ loggedIn = false }: { loggedIn?: boolean }) {
   return (
     <footer className="site-footer">
-      <p>© {new Date().getFullYear()} ClearWorth</p>
+      <p>
+        © {new Date().getFullYear()} ClearWorth <span className="slogan">{SLOGAN}</span>
+      </p>
       <nav aria-label="About this site">
         {loggedIn && <Link to="/account">Account</Link>}
         <Link to="/privacy">Privacy</Link>

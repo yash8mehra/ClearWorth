@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { api } from "./api";
 import { Footer } from "./Footer";
 import { Logo } from "./Logo";
-import { PUBLIC_PAGES } from "./site";
+import { PUBLIC_PAGES, SLOGAN } from "./site";
 import { useDemo } from "./useDemo";
 import { WaterPreview } from "./WaterPreview";
 
@@ -59,6 +59,7 @@ export function AuthPage({ mode }: { mode: "signup" | "login" }) {
               Every account as one level that rises with each paycheck, falls with each bill, and
               carries on into next month.
             </p>
+            <p className="slogan">{SLOGAN}</p>
           </div>
           <WaterPreview />
         </section>

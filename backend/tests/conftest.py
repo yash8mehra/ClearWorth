@@ -111,7 +111,7 @@ def add_transactions():
                 user_id=user_id,
                 connection_id=connection.id,
                 provider_account_id=str(uuid.uuid4()),
-                name="Checking",
+                bank_name="Checking",
                 type="depository",
             )
             db.add(account)

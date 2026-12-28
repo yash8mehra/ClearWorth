@@ -1,9 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChartColumn, House, List, LogOut, Split, Target, TrendingUp } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ChartColumn, House, Landmark, List, LogOut, Split, Target, TrendingUp } from "lucide-react";
 import { useEffect } from "react";
 import { Link, Navigate, NavLink, Route, Routes } from "react-router";
 
 import { AccountPage } from "./AccountPage";
+import { AccountsPage } from "./AccountsPage";
 import { api, BANK_DATA, type Connections, type User } from "./api";
 import { ConnectBank } from "./ConnectBank";
 import { Footer } from "./Footer";
@@ -15,18 +16,20 @@ import { LedgerPreview } from "./LedgerPreview";
 import { Logo } from "./Logo";
 import { NotFound } from "./NotFound";
 import { Overview } from "./Overview";
+import { useConnections, useScope } from "./scope";
 import { APP_PATHS } from "./site";
 import { SpendingPage } from "./SpendingPage";
 import { TransactionsPage } from "./TransactionsPage";
 import { WhatIfPage } from "./WhatIfPage";
 
 const PAGES = [
-  { to: "/", name: "Overview", Icon: House, always: true },
-  { to: "/spending", name: "Spending", Icon: ChartColumn },
-  { to: "/forecast", name: "Forecast", Icon: TrendingUp },
+  { to: "/", name: "Overview", Icon: House, always: true, scoped: true },
+  { to: "/spending", name: "Spending", Icon: ChartColumn, scoped: true },
+  { to: "/forecast", name: "Forecast", Icon: TrendingUp, scoped: true },
   { to: "/what-if", name: "What if", Icon: Split, always: true },
   { to: "/goals", name: "Goals", Icon: Target, always: true },
-  { to: "/transactions", name: "Transactions", Icon: List },
+  { to: "/transactions", name: "Transactions", Icon: List, scoped: true },
+  { to: "/accounts", name: "Accounts", Icon: Landmark, always: true, wide: true },
 ];
 
 const LOGGED_IN_ALREADY = ["/login", "/signup"].map((path) => (
@@ -36,13 +39,9 @@ const LOGGED_IN_ALREADY = ["/login", "/signup"].map((path) => (
 export function HomePage({ user }: { user: User }) {
   const queryClient = useQueryClient();
 
-  const connections = useQuery({
-    queryKey: ["connections"],
-    queryFn: api.connections,
-    // Watch closely while a sync runs, and otherwise leave the server alone.
-    refetchInterval: ({ state }) =>
-      state.data?.connections.some((connection) => connection.status === "syncing") ? 1500 : false,
-  });
+  const connections = useConnections();
+  // Going to another page keeps looking at the same accounts.
+  const { link } = useScope();
   const logOut = useMutation({
     mutationFn: api.logOut,
     onSuccess: () => {
@@ -59,7 +58,7 @@ export function HomePage({ user }: { user: User }) {
   }, [lastSynced, queryClient]);
 
   const data = connections.data;
-  const connected = data && data.connections.length > 0;
+  const connected = data && data.connections.length + data.own_accounts.length > 0;
 
   return (
     <>
@@ -67,14 +66,18 @@ export function HomePage({ user }: { user: User }) {
         <Logo />
         {data && (
           <nav aria-label="Pages">
-            {PAGES.filter((page) => connected || page.always).map(({ to, name, Icon }) => (
-              <NavLink key={to} to={to} end viewTransition>
+            {PAGES.filter((page) => connected || page.always).map(({ to, name, Icon, scoped, wide }) => (
+              <NavLink key={to} to={scoped ? link(to) : to} className={wide ? "wide-only" : undefined} end viewTransition>
                 <Icon {...ICON} />
                 {name}
               </NavLink>
             ))}
           </nav>
         )}
+        {/* On a phone the bar at the bottom has no room for one more page. */}
+        <NavLink className="top-bar-accounts" to="/accounts">
+          Accounts
+        </NavLink>
         <Link className="top-bar-email" to="/account">
           {user.demo ? "Demo account" : user.email}
         </Link>
@@ -95,30 +98,35 @@ export function HomePage({ user }: { user: User }) {
         </p>
       )}
 
-      {data && !connected && (
+      {data && (
+        // One set of routes, so that adding a first account doesn't start its page over.
         <Routes>
-          <Route path="/" element={<Welcome provider={data.provider} />} />
-          {/* Goals and plans can be kept by hand, so they don't need a bank. */}
-          <Route path="/goals" element={<GoalsPage />} />
-          <Route path="/what-if" element={<WhatIfPage connections={[]} />} />
-          <Route path="/account" element={<AccountPage user={user} />} />
-          {APP_PATHS.map((path) => (
-            <Route key={path} path={path} element={<Navigate to="/" replace />} />
-          ))}
-          {LOGGED_IN_ALREADY}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      )}
-
-      {connected && (
-        <Routes>
-          <Route path="/" element={<Overview connections={data.connections} />} />
-          <Route path="/spending" element={<SpendingPage connections={data.connections} />} />
-          <Route path="/forecast" element={<ForecastPage />} />
+          <Route
+            path="/"
+            element={
+              connected ? (
+                <Overview connections={data.connections} />
+              ) : (
+                <Welcome provider={data.provider} />
+              )
+            }
+          />
+          {/* Goals, plans and accounts can be started by hand, so they don't need a bank. */}
+          <Route path="/accounts" element={<AccountsPage {...data} />} />
           <Route path="/what-if" element={<WhatIfPage connections={data.connections} />} />
           <Route path="/goals" element={<GoalsPage />} />
           <Route path="/account" element={<AccountPage user={user} />} />
-          <Route path="/transactions" element={<TransactionsPage {...data} />} />
+          {connected && (
+            <>
+              <Route path="/spending" element={<SpendingPage connections={data.connections} />} />
+              <Route path="/forecast" element={<ForecastPage />} />
+              <Route path="/transactions" element={<TransactionsPage {...data} />} />
+            </>
+          )}
+          {!connected &&
+            APP_PATHS.map((path) => (
+              <Route key={path} path={path} element={<Navigate to="/" replace />} />
+            ))}
           {LOGGED_IN_ALREADY}
           <Route path="*" element={<NotFound />} />
         </Routes>
@@ -141,6 +149,10 @@ function Welcome({ provider }: { provider: Connections["provider"] }) {
             : "You'll sign in through Plaid. ClearWorth never sees your bank password, and can't move money."}
         </p>
         <ConnectBank provider={provider} />
+        <p>
+          Money at a bank, PayPal and Cash App? <Link to="/accounts">Add each account</Link> with a
+          file you download from it, and see them together.
+        </p>
       </div>
       <div className="card">
         {goals.data && goals.data.goals.length > 0 ? <GoalsGlance /> : <LedgerPreview />}

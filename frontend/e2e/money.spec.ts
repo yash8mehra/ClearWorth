@@ -53,7 +53,7 @@ test("downloads the same transactions it shows", async ({ page }) => {
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download CSV" }).click();
   const lines = (await readFile(await (await download).path(), "utf8")).trim().split(/\r?\n/);
-  expect(lines[0]).toBe("Date,Name,Amount,Currency,Category,Account,Pending");
+  expect(lines[0]).toBe("Date,Name,Amount,Currency,Category,Account,Pending,Purpose,Counted as");
   // Money out is negative in the file.
   const saved = lines.slice(1).map((line) => -Math.round(Number(line.split(",")[2]) * 100));
   expect(saved).toEqual(shown);
@@ -76,6 +76,11 @@ test("budgets are kept after a reload, and say when they are over", async ({ pag
   await expect(budgets.getByText(/of \$9,000\.00$/)).toBeVisible();
   await budgets.getByRole("button", { name: "Remove Rent and utilities budget" }).click();
   await expect(budgets.getByText(/of \$9,000\.00$/)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(budgets.getByText(/of \$9,000\.00$/)).toBeVisible();
+  await page.reload();
+  await expect(budgets.getByText(/of \$9,000\.00$/)).toBeVisible();
 });
 
 test("the forecast shows ranges and how far off it has been", async ({ page }) => {

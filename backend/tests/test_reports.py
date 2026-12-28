@@ -47,7 +47,10 @@ def test_adds_up_income_and_spending_by_month(ana, today, add_transactions):
     # February had no transactions, but it still takes its place in the trend.
     assert [item["month"] for item in body["months"]] == ["2026-01-01", "2026-02-01", "2026-03-01"]
     assert month(body, "2026-02-01")["spending"] == "0.00"
-    assert month(body, "2026-03-01") == {
+    march = month(body, "2026-03-01")
+    (part,) = march.pop("accounts")
+    assert (part["income"], part["spending"]) == ("1840.00", "920.30")
+    assert march == {
         "month": "2026-03-01",
         "income": "1840.00",
         "spending": "920.30",

@@ -136,7 +136,8 @@ button:disabled {
 .top-bar :focus-visible,
 .band :focus-visible,
 .graph :focus-visible,
-.auth-intro :focus-visible {
+.auth-intro :focus-visible,
+.toast :focus-visible {
   outline-color: var(--sun);
 }
 
@@ -2269,8 +2270,14 @@ a.wordmark {
 }
 
 .landing-pitch .hint {
-  margin-top: -0.5rem;
   font-size: 0.875rem;
+}
+
+.demo-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
 }
 
 .lake-controls {
@@ -2588,7 +2595,236 @@ a.wordmark {
 }
 
 .toast svg {
+  flex: none;
   color: var(--sun);
+}
+
+/* The rest of the strip lets clicks through to the page. */
+.toast button {
+  flex: none;
+  margin-left: 0.5rem;
+  color: inherit;
+  font-weight: 600;
+  pointer-events: auto;
+}
+
+/* Accounts, and which of them a page is about */
+
+.scope-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0 1rem;
+}
+
+.scope-select {
+  width: auto;
+  max-width: 16rem;
+  height: 2.5rem;
+  color: white;
+  background: var(--sky-raised);
+  border-color: transparent;
+}
+
+.scope-select:hover {
+  border-color: var(--sky-text);
+}
+
+.scope-select :is(option, optgroup) {
+  color: var(--ink);
+  background: white;
+}
+
+.top-bar-accounts {
+  display: none;
+  margin-left: auto;
+  color: var(--sky-text);
+  text-decoration: none;
+}
+
+.top-bar-accounts[aria-current="page"] {
+  color: white;
+}
+
+.top-bar-email {
+  min-width: 5rem;
+}
+
+.measure-actions {
+  align-items: baseline;
+}
+
+.account-all + .account-all {
+  margin-top: 0;
+}
+
+.card > .hint + .connect {
+  margin-top: 0.75rem;
+}
+
+/* Room for seven pages next to the email. */
+@media (max-width: 90rem) {
+  .top-bar nav {
+    gap: 0;
+  }
+
+  .top-bar nav a {
+    gap: 0.375rem;
+    padding-inline: 0.625rem;
+  }
+}
+
+.slogan {
+  font-family: var(--display);
+  font-weight: 600;
+  font-stretch: 85%;
+}
+
+.landing-pitch .slogan,
+.auth-intro .slogan {
+  color: var(--sun);
+  font-size: 1.375rem;
+  line-height: 1.3;
+}
+
+.landing-pitch .slogan {
+  margin-block: -0.5rem;
+}
+
+.auth-intro .slogan {
+  margin-top: 0.75rem;
+}
+
+.site-footer .slogan {
+  margin-left: 0.75rem;
+  color: var(--lake);
+}
+
+.figures dd a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentcolor 35%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.16em;
+}
+
+.figures dd a:hover {
+  text-decoration-color: currentcolor;
+}
+
+.account-row {
+  padding: 1rem 0;
+}
+
+.account-row h3 {
+  font-size: 1.0625rem;
+}
+
+.account-row .measure-actions,
+.card > .card-head ~ .measure-actions {
+  margin-top: 0.5rem;
+}
+
+.card-head + .hint {
+  margin-top: 0.125rem;
+}
+
+.account-row > .goal-form,
+.card > .hint + .goal-form,
+.import {
+  margin-top: 1rem;
+}
+
+.purpose {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.purpose legend {
+  margin-bottom: 0.25rem;
+  padding: 0;
+  font-size: 0.875rem;
+}
+
+.goal-form .purpose .check {
+  display: flex;
+}
+
+.import {
+  display: grid;
+  justify-items: start;
+  gap: 0.875rem;
+  padding: 1rem;
+  background: var(--raised);
+  border-radius: 12px;
+}
+
+.file-button {
+  position: relative;
+  cursor: pointer;
+}
+
+.file-button:focus-within {
+  outline: 2px solid var(--lake);
+  outline-offset: 2px;
+}
+
+.import-preview {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.import-preview ul {
+  display: grid;
+  gap: 0.25rem;
+  padding-left: 1.125rem;
+  list-style: disc;
+}
+
+.matches > li {
+  display: grid;
+  gap: 0.625rem;
+  padding: 1rem 0;
+}
+
+.matches .form-actions {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.match-side {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--raised);
+  border-radius: 8px;
+}
+
+.match-side .hint {
+  display: block;
+}
+
+.tag-check {
+  color: var(--ink);
+  background: #fff1cc;
+}
+
+.ledger-sums {
+  margin-bottom: 1rem;
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.table-total :is(th, td) {
+  font-weight: 650;
 }
 
 /* Smaller screens */
@@ -2771,6 +3007,27 @@ a.wordmark {
     height: 3.75rem;
   }
 
+  .top-bar .wide-only {
+    display: none;
+  }
+
+  .top-bar-accounts {
+    display: block;
+  }
+
+  .top-bar:has(.top-bar-accounts) {
+    gap: 0.75rem;
+  }
+
+  .top-bar-accounts ~ .log-out {
+    margin-left: 0;
+    padding-left: 0.25rem;
+  }
+
+  .log-out svg {
+    display: none;
+  }
+
   .card {
     padding: 1.25rem;
     border-radius: 16px;
@@ -2866,5 +3123,12 @@ a.wordmark {
   ::view-transition-new(*) {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+@media (max-width: 22rem) {
+  .top-bar-accounts,
+  .top-bar-accounts ~ .log-out {
+    font-size: 0.875rem;
   }
 }

@@ -3,6 +3,8 @@ import uuid
 from decimal import Decimal
 
 from sqlalchemy import (
+    CheckConstraint,
+    ColumnElement,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
@@ -13,6 +15,7 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # Demo accounts end with this. Nobody can sign up with such an address.
@@ -74,26 +77,57 @@ class Account(Base):
             ["bank_connections.id", "bank_connections.user_id"],
             ondelete="CASCADE",
         ),
+        CheckConstraint("purpose IN ('personal', 'business')", name="accounts_purpose_check"),
+        # An account comes from a bank connection or from files, never from both.
+        CheckConstraint(
+            "(connection_id IS NULL) = (institution IS NOT NULL)", name="accounts_source_check"
+        ),
         Index("ix_accounts_connection_id", "connection_id"),
         Index("ix_accounts_user_id", "user_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[uuid.UUID]
-    connection_id: Mapped[uuid.UUID]
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # Null for an account that the user added and fills from files.
+    connection_id: Mapped[uuid.UUID | None]
     provider_account_id: Mapped[str] = mapped_column(unique=True)
-    name: Mapped[str]
+    # What the bank calls it. Every sync writes this again, so a new name is kept apart.
+    bank_name: Mapped[str] = mapped_column("name")
+    own_name: Mapped[str | None]
+    # personal or business
+    purpose: Mapped[str] = mapped_column(default="personal", server_default="personal")
+    # Such as PayPal. Null for a connected account, because its connection says this.
+    institution: Mapped[str | None]
     mask: Mapped[str | None]
     type: Mapped[str]
     subtype: Mapped[str | None]
     current_balance: Mapped[Decimal | None]
     available_balance: Mapped[Decimal | None]
     currency: Mapped[str | None]
+    # The day an added account's balance is from. A bank's balance is as new as its last sync.
+    balance_date: Mapped[dt.date | None]
+    # The rest is for added accounts. The last day that the balance somebody typed, or the one in
+    # a file, already includes. Transactions after it move the balance.
+    balance_includes: Mapped[dt.date | None]
+    # How this bank writes its files, remembered from the last one. Null until that is known.
+    files_flipped: Mapped[bool | None]
+    files_day_first: Mapped[bool | None]
+
+    @hybrid_property
+    def name(self) -> str:
+        """The user's name for it if they gave one, and the bank's otherwise."""
+        return self.own_name or self.bank_name
+
+    @name.inplace.expression
+    @classmethod
+    def _name(cls) -> ColumnElement[str]:
+        return func.coalesce(cls.own_name, cls.bank_name)
 
 
 class Transaction(Base):
     __tablename__ = "transactions"
     __table_args__ = (
+        UniqueConstraint("id", "user_id"),
         ForeignKeyConstraint(
             ["account_id", "user_id"], ["accounts.id", "accounts.user_id"], ondelete="CASCADE"
         ),
@@ -116,6 +150,45 @@ class Transaction(Base):
     # The user's correction. It wins over the bank's category, and syncs never touch it.
     own_category: Mapped[str | None]
     pending: Mapped[bool]
+    # The card or bank that paid this, when it wasn't this account's own balance.
+    paid_from: Mapped[str | None]
+
+
+class Match(Base):
+    """Two transactions that are one movement of money. See app/matching.py.
+
+    transfer: money left an account (first) and arrived in another (second). Neither counts.
+    duplicate: a bank's line (first) for a payment that a payment app also lists (second). Only
+    the second counts.
+    """
+
+    __tablename__ = "matches"
+    __table_args__ = (
+        UniqueConstraint("first_id", "second_id"),
+        CheckConstraint("kind IN ('transfer', 'duplicate')", name="matches_kind_check"),
+        CheckConstraint(
+            "status IN ('sure', 'unsure', 'confirmed', 'rejected')", name="matches_status_check"
+        ),
+        *(
+            ForeignKeyConstraint(
+                [column, "user_id"],
+                ["transactions.id", "transactions.user_id"],
+                ondelete="CASCADE",
+            )
+            for column in ("first_id", "second_id")
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str]
+    # sure and unsure are worked out again after every change. The user's own answers, confirmed
+    # and rejected, stay. Totals follow sure and confirmed.
+    status: Mapped[str]
+    first_id: Mapped[uuid.UUID]
+    second_id: Mapped[uuid.UUID] = mapped_column(index=True)
 
 
 class CategoryRule(Base):

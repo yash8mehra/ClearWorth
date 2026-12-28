@@ -1,9 +1,11 @@
 """What each bank category means for a budget. The names are Plaid's:
 https://plaid.com/documents/transactions-personal-finance-category-taxonomy.csv"""
 
-from sqlalchemy import ColumnElement, and_, case, func, or_, select
+import uuid
 
-from app.models import Account, Transaction
+from sqlalchemy import ColumnElement, Select, and_, case, func, or_, select, union_all
+
+from app.models import Account, Match, Transaction
 
 # Money moving between accounts, cash withdrawals and borrowed money. Counting these would
 # count the same dollar twice, or call a loan income.
@@ -59,6 +61,25 @@ def category_name() -> ColumnElement[str]:
     return func.coalesce(known, UNCATEGORIZED)
 
 
+def matched() -> Select[tuple[uuid.UUID]]:
+    """Transactions that are the other side, or a second copy, of one in another account."""
+    settled = Match.status.in_(["sure", "confirmed"])
+    found = union_all(
+        select(Match.first_id.label("id")).where(settled),
+        select(Match.second_id).where(settled, Match.kind == "transfer"),
+    ).subquery()
+    return select(found.c.id)
+
+
+def paid_elsewhere() -> ColumnElement[bool]:
+    """Whether the money came straight from a card or bank, so this account's balance never
+    moved."""
+    copied = select(Match.second_id).where(
+        Match.status.in_(["sure", "confirmed"]), Match.kind == "duplicate"
+    )
+    return or_(Transaction.paid_from.is_not(None), Transaction.id.in_(copied))
+
+
 def kind() -> ColumnElement[str]:
     """SQL that sorts a transaction into income, spending or not_counted.
 
@@ -68,6 +89,7 @@ def kind() -> ColumnElement[str]:
     other_side = select(Account.id).where(Account.type.not_in(COUNTED_ACCOUNTS))
     return case(
         (Transaction.account_id.in_(other_side), "not_counted"),
+        (Transaction.id.in_(matched()), "not_counted"),
         (_detail() == DEPOSIT, "income"),
         (
             or_(

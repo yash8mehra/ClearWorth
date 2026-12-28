@@ -2,14 +2,16 @@
 
 import datetime as dt
 import uuid
+from dataclasses import dataclass
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.bank import BankAccount, BankError, BankProvider, BankTransaction, SyncPage, get_provider
 from app.db import system_session, user_session
-from app.models import Account, BankConnection, CategoryRule, Transaction
+from app.matching import lock, match_id, rematch
+from app.models import Account, BankConnection, CategoryRule, Match, Transaction
 from app.security import decrypt_token
 
 MUTATED_WHILE_PAGING = "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION"
@@ -36,6 +38,9 @@ def sync_connection(connection_id: uuid.UUID) -> bool:
     complete = pages[-1].history_complete
 
     with user_session(connection.user_id) as db:
+        # Before any row is locked, like everything else that changes transactions. In another
+        # order, a sync and a category change could wait for each other.
+        lock(db, connection.user_id)
         locked = db.scalar(
             select(BankConnection).where(BankConnection.id == connection_id).with_for_update()
         )
@@ -45,6 +50,7 @@ def sync_connection(connection_id: uuid.UUID) -> bool:
             return complete
 
         _save(db, locked, pages)
+        rematch(db, connection.user_id)
         # Plaid sends an empty cursor until the first transactions are ready.
         locked.sync_cursor = pages[-1].next_cursor or None
         locked.last_synced_at = dt.datetime.now(dt.UTC)
@@ -90,7 +96,7 @@ def _save(db: Session, connection: BankConnection, pages: list[SyncPage]) -> Non
             removed.add(item_id)
 
     if accounts:
-        _upsert(
+        upsert(
             db,
             Account,
             "provider_account_id",
@@ -114,6 +120,7 @@ def _save(db: Session, connection: BankConnection, pages: list[SyncPage]) -> Non
 
     # Read before the pending transactions are deleted.
     fixes = _pending_fixes(db, connection, list(transactions.values()))
+    answers = _pending_answers(db, connection, list(transactions.values()))
     if removed:
         db.execute(delete(Transaction).where(Transaction.provider_transaction_id.in_(removed)))
 
@@ -125,7 +132,7 @@ def _save(db: Session, connection: BankConnection, pages: list[SyncPage]) -> Non
                 )
             ).all()
         )
-        _upsert(
+        upsert(
             db,
             Transaction,
             "provider_transaction_id",
@@ -156,7 +163,8 @@ def _save(db: Session, connection: BankConnection, pages: list[SyncPage]) -> Non
                 )
                 .values(own_category=category)
             )
-        _apply_category_rules(db, connection, list(transactions))
+        apply_category_rules(db, connection.user_id, list(transactions))
+        _keep_answers(db, connection, answers)
 
 
 def _pending_fixes(
@@ -176,14 +184,90 @@ def _pending_fixes(
     return {replaced[pending_id]: category for pending_id, category in found}
 
 
-def _apply_category_rules(db: Session, connection: BankConnection, saved: list[str]) -> None:
+@dataclass(frozen=True)
+class _Answer:
+    """What the user said about a pair with a pending transaction in it."""
+
+    kind: str
+    status: str
+    # Our own id, or the bank's id of the transaction that replaces the pending one.
+    first: uuid.UUID | str
+    second: uuid.UUID | str
+
+
+def _pending_answers(
+    db: Session, connection: BankConnection, items: list[BankTransaction]
+) -> list[_Answer]:
+    posted = {item.pending_id: item for item in items if item.pending_id}
+    if not posted:
+        return []
+    pending = db.execute(
+        select(Transaction.id, Transaction.provider_transaction_id, Transaction.amount).where(
+            Transaction.user_id == connection.user_id,
+            Transaction.provider_transaction_id.in_(posted),
+        )
+    ).all()
+    # With a tip added, for example, it is no longer the amount that the user was asked about.
+    replaced = {
+        row.id: posted[row.provider_transaction_id].id
+        for row in pending
+        if posted[row.provider_transaction_id].amount == row.amount
+    }
+    matches = db.scalars(
+        select(Match).where(
+            Match.user_id == connection.user_id,
+            Match.status.in_(["confirmed", "rejected"]),
+            or_(Match.first_id.in_(replaced), Match.second_id.in_(replaced)),
+        )
+    )
+    return [
+        _Answer(
+            match.kind,
+            match.status,
+            replaced.get(match.first_id, match.first_id),
+            replaced.get(match.second_id, match.second_id),
+        )
+        for match in matches
+    ]
+
+
+def _keep_answers(db: Session, connection: BankConnection, answers: list[_Answer]) -> None:
+    def find(side: uuid.UUID | str) -> uuid.UUID | None:
+        column = (
+            Transaction.id if isinstance(side, uuid.UUID) else Transaction.provider_transaction_id
+        )
+        return db.scalar(
+            select(Transaction.id).where(Transaction.user_id == connection.user_id, column == side)
+        )
+
+    for answer in answers:
+        sides = [find(answer.first), find(answer.second)]
+        # The other side can be gone since, when the bank took it back.
+        if None in sides:
+            continue
+        db.execute(
+            insert(Match)
+            .values(
+                id=match_id(*sides),
+                user_id=connection.user_id,
+                kind=answer.kind,
+                status=answer.status,
+                first_id=sides[0],
+                second_id=sides[1],
+            )
+            .on_conflict_do_nothing()
+        )
+
+
+def apply_category_rules(db: Session, user_id: uuid.UUID, saved: list[str]) -> None:
     """Give new transactions the category the user already picked for their merchant."""
     db.execute(
         update(Transaction)
         .where(
             Transaction.provider_transaction_id.in_(saved),
             Transaction.own_category.is_(None),
-            CategoryRule.user_id == connection.user_id,
+            CategoryRule.user_id == user_id,
+            Transaction.user_id == user_id,
             CategoryRule.merchant == func.coalesce(Transaction.merchant_name, Transaction.name),
         )
         .values(own_category=CategoryRule.category)
@@ -191,7 +275,7 @@ def _apply_category_rules(db: Session, connection: BankConnection, saved: list[s
     )
 
 
-def _upsert(db: Session, model: type, key: str, rows: list[dict]) -> None:
+def upsert(db: Session, model: type, key: str, rows: list[dict]) -> None:
     """Insert rows, updating the ones already saved, so a repeated sync changes nothing."""
     statement = insert(model.__table__)
     keep = {"id", "user_id", key}

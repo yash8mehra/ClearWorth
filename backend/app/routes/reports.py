@@ -4,6 +4,7 @@ Nothing here is stored, so the totals can't drift away from the transactions.
 """
 
 import datetime as dt
+import uuid
 from collections import Counter, defaultdict
 from decimal import Decimal
 from typing import Annotated
@@ -17,6 +18,7 @@ from app.db import user_session
 from app.models import Account, Transaction
 from app.recurring import Charge, find_recurring
 from app.routes.auth import CurrentUser
+from app.scope import Scope
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
 
@@ -45,6 +47,16 @@ class CategoryOut(BaseModel):
     amount: Decimal
 
 
+class AccountMonthOut(BaseModel):
+    """One account's part of a month. The parts add up to the month exactly."""
+
+    account_id: uuid.UUID
+    income: Decimal
+    spending: Decimal
+    not_counted_in: Decimal
+    not_counted_out: Decimal
+
+
 class MonthOut(BaseModel):
     # The first day of the month.
     month: dt.date
@@ -57,6 +69,8 @@ class MonthOut(BaseModel):
     not_counted_out: Decimal
     # What went into savings accounts, minus what came out. Null without such an account.
     to_savings: Decimal | None
+    # Only accounts with transactions in this month.
+    accounts: list[AccountMonthOut]
 
 
 class SummaryOut(BaseModel):
@@ -100,7 +114,7 @@ def main_currency(counts: Counter[str | None]) -> str | None:
 
 
 @router.get("/summary")
-def summary(user: CurrentUser, today: Today) -> SummaryOut:
+def summary(user: CurrentUser, today: Today, scope: Scope) -> SummaryOut:
     this_month = today.replace(day=1)
     start = _month_before(this_month, MONTHS_SHOWN - 1)
     # Transactions can be dated a day ahead of the visitor, which could start a new month.
@@ -109,10 +123,13 @@ def summary(user: CurrentUser, today: Today) -> SummaryOut:
         Account.user_id == user.id,
         Account.type == "depository",
         Account.subtype.in_(SAVINGS_ACCOUNTS),
+        Account.id.in_(scope.accounts(user.id)),
     )
+    mine = Transaction.user_id == user.id, Transaction.account_id.in_(scope.accounts(user.id))
     # Grouped under these names, so that Postgres sees each expression only once.
     rows_by_kind = (
         select(
+            Transaction.account_id,
             Transaction.currency,
             func.date_trunc("month", Transaction.date).label("month"),
             kind().label("kind"),
@@ -120,11 +137,12 @@ def summary(user: CurrentUser, today: Today) -> SummaryOut:
             Transaction.amount,
             Transaction.account_id.in_(savings).label("in_savings"),
         )
-        .where(Transaction.user_id == user.id, Transaction.date >= start, Transaction.date < end)
+        .where(*mine, Transaction.date >= start, Transaction.date < end)
         .subquery()
     )
     columns = rows_by_kind.c
     query = select(
+        columns.account_id,
         columns.currency,
         columns.month,
         columns.kind,
@@ -133,7 +151,7 @@ def summary(user: CurrentUser, today: Today) -> SummaryOut:
         func.sum(columns.amount).filter(columns.amount < 0).label("money_in"),
         func.sum(columns.amount).filter(columns.in_savings).label("savings_out"),
         func.count().label("count"),
-    ).group_by(columns.currency, columns.month, columns.kind, columns.category)
+    ).group_by(columns.account_id, columns.currency, columns.month, columns.kind, columns.category)
     with user_session(user.id) as db:
         rows = db.execute(query).all()
         counts: Counter[str | None] = Counter()
@@ -142,7 +160,7 @@ def summary(user: CurrentUser, today: Today) -> SummaryOut:
         currency = main_currency(counts)
         history_start = db.scalar(
             select(func.min(Transaction.date)).where(
-                Transaction.user_id == user.id,
+                *mine,
                 Transaction.currency.is_not_distinct_from(currency),
             )
         )
@@ -154,36 +172,53 @@ def summary(user: CurrentUser, today: Today) -> SummaryOut:
     if not rows:
         return SummaryOut(currency=None, other_currency_count=0, history_start=None, months=[])
 
-    income: defaultdict[dt.date, Decimal] = defaultdict(lambda: ZERO)
-    left_in: defaultdict[dt.date, Decimal] = defaultdict(lambda: ZERO)
-    left_out: defaultdict[dt.date, Decimal] = defaultdict(lambda: ZERO)
+    accounts: defaultdict[dt.date, dict[uuid.UUID, AccountMonthOut]] = defaultdict(dict)
+    spending: defaultdict[dt.date, defaultdict[str, Decimal]] = defaultdict(
+        lambda: defaultdict(lambda: ZERO)
+    )
     to_savings: defaultdict[dt.date, Decimal] = defaultdict(lambda: ZERO)
-    spending: defaultdict[dt.date, list[CategoryOut]] = defaultdict(list)
     for row in rows:
         month = row.month.date()
         to_savings[month] -= row.savings_out or ZERO
+        part = accounts[month].setdefault(
+            row.account_id,
+            AccountMonthOut(
+                account_id=row.account_id,
+                income=ZERO,
+                spending=ZERO,
+                not_counted_in=ZERO,
+                not_counted_out=ZERO,
+            ),
+        )
         if row.kind == "income":
-            income[month] -= row.total
+            part.income -= row.total
         elif row.kind == "spending":
-            spending[month].append(CategoryOut(category=row.category, amount=row.total))
+            part.spending += row.total
+            spending[month][row.category] += row.total
         else:
             money_in = row.money_in or ZERO
-            left_in[month] -= money_in
-            left_out[month] += row.total - money_in
+            part.not_counted_in -= money_in
+            part.not_counted_out += row.total - money_in
 
     month = min(row.month.date() for row in rows)
     months = []
     while month <= this_month:
-        categories = sorted(spending[month], key=lambda item: (-item.amount, item.category))
+        parts = list(accounts[month].values())
         months.append(
             MonthOut(
                 month=month,
-                income=income[month],
-                spending=sum((item.amount for item in categories), ZERO),
-                categories=categories,
-                not_counted_in=left_in[month],
-                not_counted_out=left_out[month],
+                income=sum((part.income for part in parts), ZERO),
+                spending=sum((part.spending for part in parts), ZERO),
+                categories=[
+                    CategoryOut(category=name, amount=amount)
+                    for name, amount in sorted(
+                        spending[month].items(), key=lambda item: (-item[1], item[0])
+                    )
+                ],
+                not_counted_in=sum((part.not_counted_in for part in parts), ZERO),
+                not_counted_out=sum((part.not_counted_out for part in parts), ZERO),
                 to_savings=to_savings[month] if has_savings else None,
+                accounts=sorted(parts, key=lambda part: part.account_id),
             )
         )
         month = _month_before(month, -1)
@@ -196,7 +231,7 @@ def summary(user: CurrentUser, today: Today) -> SummaryOut:
 
 
 @router.get("/recurring")
-def recurring(user: CurrentUser, today: Today) -> RecurringOut:
+def recurring(user: CurrentUser, today: Today, scope: Scope) -> RecurringOut:
     query = select(
         Transaction.date,
         func.coalesce(Transaction.merchant_name, Transaction.name).label("name"),
@@ -205,6 +240,7 @@ def recurring(user: CurrentUser, today: Today) -> RecurringOut:
         Transaction.currency,
     ).where(
         Transaction.user_id == user.id,
+        Transaction.account_id.in_(scope.accounts(user.id)),
         Transaction.date >= today - dt.timedelta(days=RECURRING_HISTORY_DAYS),
         Transaction.amount > 0,
         kind() == "spending",

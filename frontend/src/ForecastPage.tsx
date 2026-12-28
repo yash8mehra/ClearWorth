@@ -3,6 +3,7 @@ import type { Forecast, PastPrediction } from "./api";
 import { money, monthName, roundMoney, shortDate } from "./format";
 import { NotEnoughHistory } from "./NotEnoughHistory";
 import { useForecast } from "./Overview";
+import { ScopeBar } from "./ScopeBar";
 
 export function ForecastPage() {
   const query = useForecast();
@@ -30,6 +31,7 @@ export function ForecastPage() {
                 </p>
               </>
             )}
+            <ScopeBar />
           </div>
           {first && data && <ForecastBars forecast={data} past={12} />}
         </div>

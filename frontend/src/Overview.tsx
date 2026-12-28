@@ -4,13 +4,20 @@ import { Link } from "react-router";
 import { api, BANK_DATA, type Connection, type Forecast } from "./api";
 import { BalanceGraph } from "./BalanceGraph";
 import { ForecastBars } from "./ForecastBars";
+import { ToCheckNotice } from "./MatchReview";
 import { NotEnoughHistory } from "./NotEnoughHistory";
+import { useScope } from "./scope";
+import { Included } from "./ScopeBar";
 import { SummaryCard } from "./SummaryCard";
 import { Tips } from "./Tips";
 import { UpcomingBills } from "./UpcomingBills";
 
 export function useForecast() {
-  return useQuery({ queryKey: [BANK_DATA, "forecast"], queryFn: api.forecast });
+  const { scope } = useScope();
+  return useQuery({
+    queryKey: [BANK_DATA, "forecast", scope],
+    queryFn: () => api.forecast(scope),
+  });
 }
 
 export function Overview({ connections }: { connections: Connection[] }) {
@@ -21,12 +28,13 @@ export function Overview({ connections }: { connections: Connection[] }) {
     <main>
       <title>Overview | ClearWorth</title>
       <BalanceGraph
-        accounts={connections.flatMap((connection) => connection.accounts)}
         syncing={syncing}
         forecast={forecast.data}
       />
       <div className="page">
+        <Included />
         <BrokenBanks connections={connections} />
+        <ToCheckNotice />
         <SummaryCard forecast={forecast.data} syncing={syncing} />
         <div className="overview">
           <div className="stack">
@@ -54,11 +62,12 @@ export function BrokenBanks({ connections }: { connections: Connection[] }) {
 }
 
 function NextMonths({ forecast, error }: { forecast: Forecast | undefined; error: Error | null }) {
+  const { link } = useScope();
   return (
     <section className="card" aria-labelledby="next-months">
       <div className="card-head">
         <h2 id="next-months">Spending in the next 3 months</h2>
-        {forecast && forecast.months.length > 0 && <Link to="/forecast">How it's worked out</Link>}
+        {forecast && forecast.months.length > 0 && <Link to={link("/forecast")}>How it's worked out</Link>}
       </div>
       {!forecast && !error && <p className="hint">Comparing your past months…</p>}
       {error && (

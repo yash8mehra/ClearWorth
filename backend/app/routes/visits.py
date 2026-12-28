@@ -23,6 +23,7 @@ class VisitIn(BaseModel):
         "/what-if",
         "/goals",
         "/transactions",
+        "/accounts",
         "/account",
     ]
 

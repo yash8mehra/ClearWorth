@@ -23,7 +23,9 @@ def rows_per_table() -> dict[str, int]:
 def fill(client, connect_bank) -> None:
     """Leave a row in every table that belongs to a user."""
     connect_bank(client)
-    transaction = client.get("/api/transactions").json()["transactions"][0]
+    # One half of a transfer takes no category.
+    listed = client.get("/api/transactions").json()["transactions"]
+    transaction = next(item for item in listed if item["match"] is None)
     category = {"category": "TRAVEL", "whole_merchant": True}
     change = {"kind": "income", "name": "Job", "start": "2030-01-01", "before": "3", "after": "2"}
     assumptions = {name: None for name in ("balance", "income", "spending", "other")} | {

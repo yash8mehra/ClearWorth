@@ -2,7 +2,7 @@ import { Depths } from "./Depths";
 import { useSmoothScroll } from "./motion";
 import { PlayLake } from "./PlayLake";
 import { PublicPage } from "./PublicPage";
-import { HOME } from "./site";
+import { HOME, SLOGAN } from "./site";
 import { useDemo } from "./useDemo";
 
 export function LandingPage() {
@@ -16,14 +16,17 @@ export function LandingPage() {
         <div className="landing-hero">
           <div className="landing-pitch">
             <h1>See how deep your money runs</h1>
+            <p className="slogan">{SLOGAN}</p>
             <p>
               ClearWorth shows what you can spend before payday, and where your balance is heading.
               Move the sliders to see your next six months.
             </p>
-            <button className="button" disabled={demo.isPending} onClick={() => demo.mutate()}>
-              Try a demo account
-            </button>
-            <p className="hint">Made-up money, no sign-up.</p>
+            <div className="demo-offer">
+              <button className="button" disabled={demo.isPending} onClick={() => demo.mutate()}>
+                Try a demo account
+              </button>
+              <p className="hint">Made-up money, no sign-up.</p>
+            </div>
             {demo.error && (
               <p className="error" role="alert">
                 {demo.error.message}

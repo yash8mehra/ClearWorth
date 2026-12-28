@@ -174,7 +174,7 @@ def card_account(owed: str) -> None:
     """Turn the newest connection's account into a credit card."""
     with system_session() as db:
         account = db.scalars(select(Account).where(Account.subtype.is_(None))).one()
-        account.name, account.type, account.subtype = "Rewards Card", "credit", "credit card"
+        account.bank_name, account.type, account.subtype = "Rewards Card", "credit", "credit card"
         account.current_balance, account.currency = Decimal(owed), "USD"
 
 

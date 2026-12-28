@@ -6,6 +6,7 @@ import { api, BANK_DATA, type Forecast, type MonthSummary, type Summary } from "
 import { category, money, monthBefore, monthName, roundMoney, shortDate, thisMonth } from "./format";
 import { addUp } from "./goals";
 import { GoalsGlance } from "./GoalsGlance";
+import { useScope } from "./scope";
 import { inWords } from "./summary";
 
 const PERIODS = [
@@ -26,7 +27,11 @@ export function SummaryCard({
   forecast: Forecast | undefined;
   syncing: boolean;
 }) {
-  const query = useQuery({ queryKey: [BANK_DATA, "summary"], queryFn: api.summary });
+  const { scope } = useScope();
+  const query = useQuery({
+    queryKey: [BANK_DATA, "summary", scope],
+    queryFn: () => api.summary(scope),
+  });
   const [period, setPeriod] = useState<Period>("this");
   const data = query.data;
 
@@ -56,7 +61,7 @@ export function SummaryCard({
             <p>
               {syncing
                 ? "Getting your transactions from the bank. This can take a minute."
-                : "No transactions in the last 12 months. Your spending and saving show up here after the bank reports some."}
+                : "No transactions in the last 12 months. Your spending and saving show up here once your bank reports some, or you add a file on the Accounts page."}
             </p>
           )}
           {data && data.months.length > 0 && (
@@ -87,6 +92,7 @@ type MoneyProps = {
 
 function Money({ summary, period, monthEnd }: MoneyProps) {
   const { currency, history_start } = summary;
+  const { link } = useScope();
   const months = monthsIn(summary, period);
   const first = months[0];
   const last = months.at(-1);
@@ -102,6 +108,13 @@ function Money({ summary, period, monthEnd }: MoneyProps) {
     );
   }
 
+  // Every amount leads to the transactions that it adds up.
+  const listed = (values: Record<string, string>) =>
+    link("/transactions", {
+      ...values,
+      month: first.month,
+      ...(first === last ? {} : { until: last.month }),
+    });
   const show = (amount: number) => money(amount, currency);
   const spent = addUp(months.map((item) => item.spending));
   const income = addUp(months.map((item) => item.income));
@@ -119,11 +132,15 @@ function Money({ summary, period, monthEnd }: MoneyProps) {
       <dl className="figures">
         <div>
           <dt>Spent</dt>
-          <dd>{show(spent)}</dd>
+          <dd>
+            <Link to={listed({ kind: "spending" })}>{show(spent)}</Link>
+          </dd>
         </div>
         <div>
           <dt>Income</dt>
-          <dd className="money-in">{show(income)}</dd>
+          <dd className="money-in">
+            <Link to={listed({ kind: "income" })}>{show(income)}</Link>
+          </dd>
         </div>
         <div>
           <dt>Saved</dt>
@@ -135,10 +152,10 @@ function Money({ summary, period, monthEnd }: MoneyProps) {
       </p>
       <p className="hint">
         Saved is income minus spending, the same as Left over on the{" "}
-        <Link to="/spending">Spending page</Link>.
+        <Link to={link("/spending")}>Spending page</Link>.
       </p>
       {monthEnd && <MonthEnd spent={spent} range={monthEnd} currency={currency} />}
-      <WhereItWent months={months} linked={period !== "all"} show={show} />
+      <WhereItWent months={months} listed={listed} show={show} />
       {summary.other_currency_count > 0 && (
         <p className="hint">
           {`In ${currency ?? "the main currency"} only. Transactions in other currencies aren't included.`}
@@ -192,9 +209,13 @@ function MonthEnd({ spent, range, currency }: MonthEndProps) {
   );
 }
 
-type WhereProps = { months: MonthSummary[]; linked: boolean; show: (amount: number) => string };
+type WhereProps = {
+  months: MonthSummary[];
+  listed: (values: Record<string, string>) => string;
+  show: (amount: number) => string;
+};
 
-function WhereItWent({ months, linked, show }: WhereProps) {
+function WhereItWent({ months, listed, show }: WhereProps) {
   const amounts = new Map<string, string[]>();
   for (const item of months.flatMap((month) => month.categories)) {
     amounts.set(item.category, [...(amounts.get(item.category) ?? []), item.amount]);
@@ -213,16 +234,7 @@ function WhereItWent({ months, linked, show }: WhereProps) {
       <ul className="rows">
         {shown.map(({ name, amount }) => (
           <li key={name}>
-            {linked ? (
-              // The transactions page can show one month, so only one month links to it.
-              <Link
-                to={`/transactions?${new URLSearchParams({ category: name, month: months[0]!.month })}`}
-              >
-                {category(name)}
-              </Link>
-            ) : (
-              <span>{category(name)}</span>
-            )}
+            <Link to={listed({ category: name })}>{category(name)}</Link>
             <span className="amount">{show(amount)}</span>
           </li>
         ))}

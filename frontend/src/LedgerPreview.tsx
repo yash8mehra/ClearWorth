@@ -33,12 +33,16 @@ export function LedgerPreview() {
       category,
       bank_category: category,
       pending: false,
+      kind: category === "INCOME" ? "income" : "spending",
+      description: null,
+      paid_from: null,
+      match: null,
     }),
   );
   return (
     <div className="preview" aria-hidden="true">
       <p className="hint">Sample transactions</p>
-      <Ledger transactions={transactions} showAccount />
+      <Ledger transactions={transactions} />
     </div>
   );
 }

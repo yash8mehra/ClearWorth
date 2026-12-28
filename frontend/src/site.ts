@@ -2,6 +2,8 @@
 
 export const REPOSITORY = "https://github.com/yash8mehra/ClearWorth";
 
+export const SLOGAN = "For what it's worth let's be clear";
+
 export type PublicPage = { path: string; title: string; description: string };
 
 export const HOME: PublicPage = {
@@ -40,4 +42,4 @@ export const PUBLIC_PAGES = {
 export const NOT_FOUND_TITLE = "Page not found | ClearWorth";
 
 /** Pages that need a login. */
-export const APP_PATHS = ["/spending", "/forecast", "/what-if", "/goals", "/transactions", "/account"];
+export const APP_PATHS = ["/spending", "/forecast", "/what-if", "/goals", "/transactions", "/accounts", "/account"];

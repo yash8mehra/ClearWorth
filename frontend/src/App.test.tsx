@@ -5,15 +5,19 @@ import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 
 import type {
+  Account,
   Balances,
   Budget,
   Connection,
   Forecast,
   Goal,
+  ImportInput,
+  ImportResult,
   Recurring,
   Scenario,
   Summary,
   Tip,
+  ToCheck,
   Transaction,
   Upcoming,
 } from "./api";
@@ -25,10 +29,17 @@ import "./LandingPage";
 const checking = {
   id: "acc",
   name: "Everyday Checking",
+  bank_name: "Everyday Checking",
+  purpose: "personal" as const,
+  institution: null,
   mask: "4821",
   type: "depository",
   subtype: "checking",
   current_balance: "3184.27",
+  balance_date: null,
+  transactions: 1,
+  first_date: "2026-01-02",
+  last_date: "2026-01-02",
   currency: "USD",
 };
 const pay: Transaction = {
@@ -42,6 +53,10 @@ const pay: Transaction = {
   category: "INCOME",
   bank_category: "INCOME",
   pending: false,
+  kind: "income",
+  description: null,
+  paid_from: null,
+  match: null,
 };
 
 const month = (name: string, income: string, spending: string, food: string) => ({
@@ -55,6 +70,15 @@ const month = (name: string, income: string, spending: string, food: string) => 
   not_counted_in: "0.00",
   not_counted_out: name === "2026-01-01" ? "75.00" : "0.00",
   to_savings: "75.00",
+  accounts: [
+    {
+      account_id: "acc",
+      income,
+      spending,
+      not_counted_in: "0.00",
+      not_counted_out: name === "2026-01-01" ? "75.00" : "0.00",
+    },
+  ],
 });
 const summary: Summary = {
   currency: "USD",
@@ -92,8 +116,30 @@ const balances: Balances = {
     income: n === 39 ? "40.00" : "0.00",
     spending: n === 39 ? "30.00" : "0.00",
   })),
-  left_out: [{ name: "Old Savings", mask: "1111", balance: "5.00", reason: "history" }],
+  left_out: [{ account_id: "old", name: "Old Savings", mask: "1111", balance: "5.00", reason: "history" }],
   starts_with: null,
+};
+const importResult: ImportResult = {
+  institution: null,
+  first_date: "2026-01-01",
+  last_date: "2026-02-01",
+  added: 0,
+  already_here: 2,
+  changed: 0,
+  removed: 0,
+  flipped: false,
+  day_first: null,
+  dates_unclear: false,
+  left_out: [],
+  currency: "USD",
+  money_in: "0.00",
+  money_out: "0.00",
+  balance: null,
+  balance_date: null,
+  transfers: 0,
+  duplicates: 0,
+  to_check: 0,
+  same_as: null,
 };
 const range = (amount: number) => ({
   amount: `${amount}.00`,
@@ -199,6 +245,10 @@ function fakeApi({
   report = summary,
   goals = [] as Goal[],
   scenarios = [] as Scenario[],
+  ownAccounts = [] as Account[],
+  toCheck = { matches: [], unpaired: [], same_accounts: [] } as ToCheck,
+  balanceReport = balances,
+  imported = {} as Partial<ImportResult>,
 } = {}) {
   let user = loggedIn ? { email: "ana@example.com", demo: false } : null;
   const bank: Connection = {
@@ -250,20 +300,37 @@ function fakeApi({
         return reply(204);
       }
       case "GET /api/connections":
-        return reply(200, { provider, connections });
+        return reply(200, { provider, connections, own_accounts: ownAccounts });
       case "POST /api/connections/link-token":
         return reply(200, { link_token: "demo" });
       case "POST /api/connections":
         connections.push(bank);
         return reply(201, { id: "bank" });
       case "GET /api/transactions":
-        return reply(200, { transactions: [pay], next_date: null, next_id: null });
+        return reply(200, {
+          transactions: [pay],
+          sums: [{ currency: "USD", count: 1, money_in: "1840.00", money_out: "0.00" }],
+          next_date: null,
+          next_id: null,
+        });
+      case "POST /api/accounts/studio/import": {
+        const body = JSON.parse(String(init.body)) as ImportInput;
+        bodies.push(body);
+        return reply(200, {
+          ...importResult,
+          flipped: body.flip ?? false,
+          day_first: body.day_first ?? false,
+          ...imported,
+        });
+      }
+      case "GET /api/matches":
+        return reply(200, toCheck);
       case "GET /api/reports/summary":
         return reply(200, { ...report, history_start: historyStart });
       case "GET /api/reports/recurring":
         return reply(200, recurring);
       case "GET /api/reports/balances":
-        return reply(200, balances);
+        return reply(200, balanceReport);
       case "GET /api/reports/forecast":
         return reply(200, prediction);
       case "GET /api/reports/upcoming":
@@ -307,6 +374,9 @@ function fakeApi({
         return reply(200, { budgets, categories: ["FOOD_AND_DRINK", "TRAVEL"] });
       case "PUT /api/budgets/TRAVEL":
         budgets = [...budgets, { category: "TRAVEL", limit: JSON.parse(String(init.body)).limit }];
+        return reply(204);
+      case "PUT /api/budgets/FOOD_AND_DRINK":
+        budgets = [{ category: "FOOD_AND_DRINK", limit: JSON.parse(String(init.body)).limit }];
         return reply(204);
       case "DELETE /api/budgets/FOOD_AND_DRINK":
         budgets = [];
@@ -561,7 +631,10 @@ it("sums up each period from the same months as the Spending page", async () => 
   expect(card.getByText("$2,420.50")).toBeVisible();
   expect(card.getByText("$419.50")).toBeVisible();
   expect(card.getByText("$620.50")).toBeVisible();
-  expect(card.queryByRole("link", { name: "Food and drink" })).toBeNull();
+  expect(card.getByRole("link", { name: "Food and drink" })).toHaveAttribute(
+    "href",
+    "/transactions?category=FOOD_AND_DRINK&month=2025-12-01&until=2026-01-01",
+  );
 
   expect(card.getByText("1 of 2 reached.")).toBeVisible();
   expect(card.getByText("39%")).toBeVisible();
@@ -763,6 +836,35 @@ it("confirms a change that was saved", async () => {
   expect(await screen.findByText("Removed the Food and drink budget.")).toBeVisible();
 });
 
+it("brings a removed budget back with the same limit", async () => {
+  fakeApi({ loggedIn: true, connected: true });
+  const user = open("/spending");
+  const budgets = await region("Budgets");
+  await user.click(await budgets.findByRole("button", { name: "Remove Food and drink budget" }));
+  await user.click(await screen.findByRole("button", { name: "Undo" }));
+  expect(await screen.findByText("Brought back the Food and drink budget.")).toBeVisible();
+  expect(budgets.getByText("$420.50 of $400.00")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+});
+
+it("says when a removed budget couldn't be brought back, and lets you try again", async () => {
+  fakeApi({ loggedIn: true, connected: true });
+  const user = open("/spending");
+  const budgets = await region("Budgets");
+  await user.click(await budgets.findByRole("button", { name: "Remove Food and drink budget" }));
+  const undo = await screen.findByRole("button", { name: "Undo" });
+  const working = globalThis.fetch;
+  vi.stubGlobal("fetch", async () =>
+    new Response(JSON.stringify({ detail: "The server is resting." }), { status: 500 }),
+  );
+  await user.click(undo);
+  expect(await screen.findByText("That wasn't undone. The server is resting.")).toBeVisible();
+
+  vi.stubGlobal("fetch", working);
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(await budgets.findByText("$420.50 of $400.00")).toBeVisible();
+});
+
 it("lets a visitor play with the lake, and then opens the demo", async () => {
   pretendToday("2027-01-10");
   fakeApi();
@@ -801,4 +903,152 @@ it("deletes an account only with the password and a second yes", async () => {
   await user.click(screen.getByRole("button", { name: "Delete account" }));
   expect(await screen.findByText("Your account was deleted.")).toBeVisible();
   expect(await screen.findByRole("heading", { name: "Log in" })).toBeVisible();
+});
+
+const studio: Account = {
+  ...checking,
+  id: "studio",
+  name: "Studio",
+  bank_name: "Studio",
+  purpose: "business",
+  institution: "PayPal",
+  mask: null,
+  subtype: "wallet",
+  current_balance: "394.37",
+  balance_date: "2026-01-02",
+};
+
+it("counts one transaction as one", async () => {
+  const dates = { first_date: "2026-01-02", last_date: "2026-01-02" };
+  fakeApi({ loggedIn: true, ownAccounts: [{ ...studio, transactions: 1, ...dates }] });
+  open("/accounts");
+  expect(await screen.findByText(/1 transaction, /)).toBeVisible();
+});
+
+it("asks every report on the page about the accounts that were picked", async () => {
+  const calls = fakeApi({ loggedIn: true, connected: true, ownAccounts: [studio] });
+  const user = open("/spending");
+  expect(await screen.findByText(/Counts Everyday Checking and Studio\./)).toBeVisible();
+  await user.selectOptions(await screen.findByLabelText("Account"), "business");
+  expect(await screen.findByText(/Counts Studio\./)).toBeVisible();
+  for (const name of ["summary", "recurring", "balances"]) {
+    expect(calls.some((call) => call.includes(`/${name}?`) && call.includes("purpose=business"))).toBe(
+      true,
+    );
+  }
+  expect(screen.getByText("Budgets always count all of your accounts.")).toBeVisible();
+  const link = screen.getByRole("link", { name: "Transactions" });
+  expect(link).toHaveAttribute("href", "/transactions?accounts=business");
+});
+
+it("ignores an account in the address that no longer exists", async () => {
+  const calls = fakeApi({ loggedIn: true, connected: true, ownAccounts: [studio] });
+  open("/transactions?accounts=gone");
+  expect(await screen.findByText("Lakeside Studio Payroll")).toBeVisible();
+  expect(calls.some((call) => call.includes("gone"))).toBe(false);
+});
+
+it("says on pages with totals that a possible duplicate needs an answer", async () => {
+  const side = { ...pay, id: "t2", account_id: "studio", account_name: "Studio" };
+  fakeApi({
+    loggedIn: true,
+    connected: true,
+    ownAccounts: [studio],
+    toCheck: {
+      matches: [{ id: "m", kind: "duplicate", first: pay, second: side }],
+      unpaired: [],
+      same_accounts: [],
+    },
+  });
+  const user = open("/spending");
+  await user.click(await screen.findByRole("link", { name: "Check it" }));
+  expect(await screen.findByText("Is this one purchase, listed twice?")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Yes, count it once" })).toBeEnabled();
+});
+
+it("says that one account seems to be here twice", async () => {
+  fakeApi({
+    loggedIn: true,
+    connected: true,
+    ownAccounts: [studio],
+    toCheck: {
+      matches: [],
+      unpaired: [],
+      same_accounts: [{ first_name: "Everyday Checking", second_name: "Studio" }],
+    },
+  });
+  const user = open("/spending");
+  expect(await screen.findByText(/One account seems to be here twice/)).toBeVisible();
+  await user.click(screen.getByRole("link", { name: "Check it" }));
+  expect(
+    await screen.findByText(/Everyday Checking and Studio have most of the same transactions/),
+  ).toBeVisible();
+});
+
+const mortgage: Account = { ...checking, id: "loan", name: "Mortgage", type: "loan", mask: null };
+
+it("leaves a loan behind when going to a page with totals", async () => {
+  fakeApi({ loggedIn: true, connected: true, ownAccounts: [studio, mortgage] });
+  const user = open("/transactions?accounts=loan");
+  await screen.findByText("Lakeside Studio Payroll");
+  expect(screen.getByRole("link", { name: "Spending" })).toHaveAttribute("href", "/spending");
+  await user.click(screen.getByRole("link", { name: "Spending" }));
+  expect(await screen.findByLabelText("Account")).toHaveValue("");
+});
+
+it("names the loan that an old link is about", async () => {
+  fakeApi({ loggedIn: true, connected: true, ownAccounts: [studio, mortgage] });
+  open("/spending?accounts=loan");
+  expect(await screen.findByLabelText("Account")).toHaveDisplayValue(/Mortgage/);
+  expect(screen.getByText(/Mortgage isn't a bank account or card, so not counted/)).toBeVisible();
+});
+
+it("draws the balance of one of two accounts with the same name", async () => {
+  const [filled, empty] = ["one", "two"].map((id) => ({ ...studio, id, name: "Same" }));
+  fakeApi({
+    loggedIn: true,
+    ownAccounts: [filled!, empty!],
+    balanceReport: {
+      ...balances,
+      left_out: [
+        { account_id: "two", name: "Same", mask: null, balance: null, reason: "unknown" },
+      ],
+    },
+  });
+  open("/");
+  expect(await screen.findByText(/Not in this graph: Same/)).toBeVisible();
+  expect(screen.queryByText(/To see a balance here/)).toBeNull();
+});
+
+async function pickFile(imported: Partial<ImportResult>) {
+  const calls = fakeApi({ loggedIn: true, ownAccounts: [studio], imported });
+  const user = open("/accounts");
+  await user.click(await screen.findByRole("button", { name: "Add a file to Studio" }));
+  const file = new File(["Date,Name,Amount"], "march.csv", { type: "text/csv" });
+  // jsdom's files can't be read as bytes.
+  file.arrayBuffer = async () => new TextEncoder().encode("Date,Name,Amount").buffer;
+  await user.upload(screen.getByLabelText("Pick a CSV file"), file);
+  return { user, calls };
+}
+
+it("saves a file that only corrects what is here", async () => {
+  const { user } = await pickFile({ changed: 1, removed: 1 });
+  expect(await screen.findByText(/1 transaction already here, and corrected/)).toBeVisible();
+  expect(screen.getByText(/1 transaction removed, because it failed/)).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Update 2 transactions" }));
+  expect(await screen.findByText("Updated 2 transactions in Studio.")).toBeVisible();
+});
+
+it("has nothing to save when a file changes nothing", async () => {
+  await pickFile({});
+  expect(await screen.findByRole("button", { name: "Add 0 transactions" })).toBeDisabled();
+  expect(screen.queryByLabelText(/start with the day/)).toBeNull();
+});
+
+it("asks about dates that fit both ways", async () => {
+  const { user } = await pickFile({ added: 2, already_here: 0, dates_unclear: true });
+  const box = await screen.findByLabelText(/start with the day/);
+  expect(box).not.toBeChecked();
+  await user.click(box);
+  expect(await screen.findByLabelText(/start with the day/)).toBeChecked();
 });

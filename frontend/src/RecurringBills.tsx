@@ -3,9 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { api, BANK_DATA, type RecurringItem } from "./api";
 import { category, dayOfYear, isoDate, money } from "./format";
 import { CategoryIcon } from "./icons";
+import { useScope } from "./scope";
 
 export function RecurringBills() {
-  const recurring = useQuery({ queryKey: [BANK_DATA, "recurring"], queryFn: api.recurring });
+  const { scope } = useScope();
+  const recurring = useQuery({
+    queryKey: [BANK_DATA, "recurring", scope],
+    queryFn: () => api.recurring(scope),
+  });
   const data = recurring.data;
 
   return (

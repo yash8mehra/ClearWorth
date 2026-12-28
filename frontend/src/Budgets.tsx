@@ -5,10 +5,15 @@ import { api, type Budget, type MonthSummary } from "./api";
 import { category, money } from "./format";
 import { say } from "./Toasts";
 
-type Props = { month: MonthSummary; currency: string | null };
+type Props = {
+  month: MonthSummary;
+  currency: string | null;
+  /** Whether the rest of the page is about only some of the accounts. */
+  partly: boolean;
+};
 
 /** Limits apply to every month, and are compared with the month on screen. */
-export function Budgets({ month, currency }: Props) {
+export function Budgets({ month, currency, partly }: Props) {
   const budgets = useQuery({ queryKey: ["budgets"], queryFn: api.budgets });
   const [editing, setEditing] = useState<string | null>(null);
 
@@ -20,6 +25,7 @@ export function Budgets({ month, currency }: Props) {
   return (
     <section className="card" aria-labelledby="budgets-heading">
       <h2 id="budgets-heading">Budgets</h2>
+      {partly && <p className="hint">Budgets always count all of your accounts.</p>}
       {budgets.isPending && <p className="hint">Loading your budgets…</p>}
       {budgets.error && (
         <p className="error" role="alert">
@@ -54,14 +60,18 @@ type RowProps = { budget: Budget; spent: number; currency: string | null; onEdit
 
 function BudgetRow({ budget, spent, currency, onEdit }: RowProps) {
   const queryClient = useQueryClient();
+  const name = category(budget.category);
   const remove = useMutation({
     mutationFn: () => api.removeBudget(budget.category),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["budgets"] });
-      say(`Removed the ${category(budget.category)} budget.`);
+      say(`Removed the ${name} budget.`, async () => {
+        await api.setBudget(budget.category, budget.limit);
+        await queryClient.invalidateQueries({ queryKey: ["budgets"] });
+        say(`Brought back the ${name} budget.`);
+      });
     },
   });
-  const name = category(budget.category);
   const limit = Number(budget.limit);
   const left = limit - spent;
   // Compare whole cents, because 0.1 + 0.2 isn't exactly 0.3 here.

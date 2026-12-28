@@ -10,8 +10,9 @@ from sqlalchemy import select
 from app import jobs, sync
 from app.bank import BankAccount, BankError, BankTransaction, SyncPage
 from app.config import get_settings
-from app.db import system_session
-from app.models import BankConnection, Transaction
+from app.db import system_session, user_session
+from app.matching import rematch
+from app.models import BankConnection, Match, Transaction
 from app.queue import get_queue
 from app.security import decrypt_token, encrypt_token
 
@@ -127,6 +128,42 @@ def test_a_category_fix_follows_a_pending_charge_when_it_posts(connection_id, ba
             "a": None,
             "posted": "TRAVEL",
         }
+
+
+@pytest.mark.parametrize(
+    ("posted", "kept"), [("5.00", ["confirmed"]), ("6.00", [])], ids=["same", "with a tip"]
+)
+def test_an_answer_follows_a_pending_charge_when_it_posts(
+    connection_id, bank, add_transactions, posted, kept
+):
+    bank((None, page("c1", [transaction("p", pending=True)])))
+    sync.sync_connection(connection_id)
+    add_transactions("ana@example.com", ("2026-01-02", "Coffee", "5.00", "FOOD_AND_DRINK"))
+    with system_session() as db:
+        user_id = db.get(BankConnection, connection_id).user_id
+    with user_session(user_id) as db:
+        rematch(db, user_id)
+        match = db.scalar(select(Match))
+        assert match.status == "unsure"
+        match.status = "confirmed"
+
+    bank(("c1", page("c2", [transaction("q", posted, was="p")], removed=["p"])))
+    sync.sync_connection(connection_id)
+    with system_session() as db:
+        assert [match.status for match in db.scalars(select(Match))] == kept
+        ids = set(db.scalars(select(Transaction.id)))
+        assert all({match.first_id, match.second_id} == ids for match in db.scalars(select(Match)))
+
+
+def test_a_sync_waits_for_other_changes_before_it_locks_any_row(connection_id, bank, monkeypatch):
+    """Otherwise a sync and a new category could each hold what the other one needs."""
+    order = []
+    real_lock, real_save = sync.lock, sync._save
+    monkeypatch.setattr(sync, "lock", lambda *args: (order.append("lock"), real_lock(*args)))
+    monkeypatch.setattr(sync, "_save", lambda *args: (order.append("save"), real_save(*args)))
+    bank((None, page("c1", [transaction("a")])))
+    sync.sync_connection(connection_id)
+    assert order == ["lock", "save"]
 
 
 def test_later_pages_win_within_one_sync(connection_id, bank):

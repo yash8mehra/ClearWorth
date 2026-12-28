@@ -7,7 +7,7 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import DBAPIError
 
 from app.db import system_session, user_session
-from app.models import Account, BankConnection, Transaction, User
+from app.models import Account, BankConnection, Match, Transaction, User
 
 
 def user_id(email: str) -> uuid.UUID:
@@ -41,7 +41,7 @@ def test_api_cannot_change_someone_elses_connection(two_users):
     assert len(bo.get("/api/connections").json()["connections"]) == 1
 
 
-@pytest.mark.parametrize("model", [BankConnection, Account, Transaction])
+@pytest.mark.parametrize("model", [BankConnection, Account, Transaction, Match])
 def test_database_hides_other_users_rows_from_unfiltered_queries(two_users, model):
     ana = user_id("ana@example.com")
     with system_session() as db:

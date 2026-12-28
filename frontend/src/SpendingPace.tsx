@@ -4,6 +4,7 @@ import { api, BANK_DATA, type BalancePoint, type MonthSummary } from "./api";
 import { Details, usePicker } from "./BalanceGraph";
 import { runningTotals, usualTotals } from "./chart";
 import { money, monthName, roundMoney, shortDate, thisMonth } from "./format";
+import { useScope } from "./scope";
 import { useWidth } from "./useWidth";
 import { Water } from "./Water";
 
@@ -14,9 +15,10 @@ type Props = { month: MonthSummary; currency: string | null };
 
 /** How spending added up over the month, next to how it usually does. */
 export function SpendingPace({ month, currency }: Props) {
+  const { scope } = useScope();
   const balances = useQuery({
-    queryKey: [BANK_DATA, "balances", null],
-    queryFn: () => api.balances(null),
+    queryKey: [BANK_DATA, "balances", scope],
+    queryFn: () => api.balances(scope),
   });
   const points = balances.data?.points ?? [];
   // A month the history only partly covers would start from the wrong place.

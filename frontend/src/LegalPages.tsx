@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { PUBLIC_PAGES } from "./site";
 
-const UPDATED = "December 27, 2026";
+const UPDATED = "December 28, 2026";
 
 function Legal({ title, heading, children }: { title: string; heading: string; children: ReactNode }) {
   return (
@@ -34,7 +34,13 @@ export function PrivacyPage() {
           transactions. The key that lets ClearWorth ask your bank for updates is encrypted.
         </li>
         <li>
-          <strong>What you add:</strong> budgets, goals, what-if plans and the categories you
+          <strong>Files you add:</strong> the transactions in a file you download from a bank or
+          payment app, with their dates, names, notes and amounts. The file itself is read once and
+          not kept.
+        </li>
+        <li>
+          <strong>What you add:</strong> accounts and their names, whether they are personal or
+          business, your answers about transfers and duplicates, budgets, goals, what-if plans and the categories you
           correct.
         </li>
         <li>
@@ -73,6 +79,7 @@ export function PrivacyPage() {
           Disconnecting a bank deletes its accounts and transactions. A goal that followed one of
           them keeps the last balance.
         </li>
+        <li>Removing an account you added deletes its transactions in the same way.</li>
         <li>Budgets, goals and plans stay until you delete them.</li>
         <li>
           You can delete your whole account on the Account page, which is linked at the bottom of
@@ -108,7 +115,7 @@ export function TermsPage() {
       <h2>Your account</h2>
       <ul>
         <li>Use an email address that is yours, and keep your password to yourself.</li>
-        <li>Only connect accounts that you are allowed to look at.</li>
+        <li>Only connect accounts, or add files from accounts, that you are allowed to look at.</li>
         <li>Demo accounts are for looking around. They are deleted after about a day.</li>
       </ul>
 

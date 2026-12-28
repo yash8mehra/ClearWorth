@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, BANK_DATA, type BillDue } from "./api";
 import { daysBetween, isoDate, money, shortDate } from "./format";
 import { CategoryIcon } from "./icons";
+import { useScope } from "./scope";
 
 function inDays(date: string): string {
   const days = daysBetween(isoDate(new Date()), date);
@@ -12,7 +13,11 @@ function inDays(date: string): string {
 
 /** What is due soon, and what stays in checking until the next payday. */
 export function UpcomingBills() {
-  const query = useQuery({ queryKey: [BANK_DATA, "upcoming"], queryFn: api.upcoming });
+  const { scope } = useScope();
+  const query = useQuery({
+    queryKey: [BANK_DATA, "upcoming", scope],
+    queryFn: () => api.upcoming(scope),
+  });
   const data = query.data;
   const show = (value: string) => money(Number(value), data?.currency ?? null);
   const payday = data?.payday;

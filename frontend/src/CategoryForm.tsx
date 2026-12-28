@@ -39,6 +39,7 @@ export function CategoryForm({ item, onDone }: { item: Transaction; onDone: () =
   const names = options.data.categories;
   return (
     <form className="category-form" onSubmit={onSubmit}>
+      {item.description && <p className="hint">The bank's words: {item.description}</p>}
       <label>
         Category for {item.name}
         <select
@@ -46,7 +47,7 @@ export function CategoryForm({ item, onDone }: { item: Transaction; onDone: () =
           defaultValue={item.category && names.includes(item.category) ? item.category : ""}
           autoFocus
         >
-          <option value="">The bank's: {category(item.bank_category)}</option>
+          <option value="">{item.bank_category ? "The bank's" : "None picked"}: {category(item.bank_category)}</option>
           {names.map((name) => (
             <option key={name} value={name}>
               {category(name)}

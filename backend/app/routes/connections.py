@@ -5,13 +5,15 @@ from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select, update
+from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy.orm import Session
 
 from app.bank import BankError, get_provider
 from app.config import get_settings
 from app.db import user_session
 from app.fields import PlainText
-from app.models import Account, BankConnection, Goal
+from app.matching import lock, rematch
+from app.models import Account, BankConnection, Goal, Transaction
 from app.queue import enqueue_sync
 from app.routes.auth import CurrentUser
 from app.security import decrypt_token, encrypt_token, limit_attempts
@@ -33,11 +35,23 @@ class AccountOut(BaseModel):
 
     id: uuid.UUID
     name: str
+    # The bank's own name for it, to go back to.
+    bank_name: str
+    # personal or business
+    purpose: str
+    # Such as PayPal. Null for an account that came with a bank connection.
+    institution: str | None
     mask: str | None
     type: str
     subtype: str | None
     current_balance: Decimal | None
+    # The day an added account's balance is from.
+    balance_date: dt.date | None
     currency: str | None
+    # What is saved for it, so that a gap between two files can be seen.
+    transactions: int = 0
+    first_date: dt.date | None = None
+    last_date: dt.date | None = None
 
 
 class ConnectionOut(BaseModel):
@@ -51,6 +65,8 @@ class ConnectionOut(BaseModel):
 class ConnectionsOut(BaseModel):
     provider: str
     connections: list[ConnectionOut]
+    # Accounts that the user added and fills from files.
+    own_accounts: list[AccountOut]
 
 
 class LinkTokenOut(BaseModel):
@@ -80,8 +96,29 @@ def list_connections(user: CurrentUser) -> ConnectionsOut:
             .order_by(BankConnection.created_at)
         ).all()
         accounts = db.scalars(
-            select(Account).where(Account.user_id == user.id).order_by(Account.name)
+            select(Account).where(Account.user_id == user.id).order_by(Account.name, Account.id)
         ).all()
+        saved = {
+            row.account_id: {
+                "transactions": row.count,
+                "first_date": row.first,
+                "last_date": row.last,
+            }
+            for row in db.execute(
+                select(
+                    Transaction.account_id,
+                    func.count().label("count"),
+                    func.min(Transaction.date).label("first"),
+                    func.max(Transaction.date).label("last"),
+                )
+                .where(Transaction.user_id == user.id)
+                .group_by(Transaction.account_id)
+            )
+        }
+
+    def out(account: Account) -> AccountOut:
+        return AccountOut.model_validate(account).model_copy(update=saved.get(account.id, {}))
+
     return ConnectionsOut(
         provider=get_settings().bank_provider,
         connections=[
@@ -91,13 +128,12 @@ def list_connections(user: CurrentUser) -> ConnectionsOut:
                 status=connection.status,
                 last_synced_at=connection.last_synced_at,
                 accounts=[
-                    AccountOut.model_validate(account)
-                    for account in accounts
-                    if account.connection_id == connection.id
+                    out(account) for account in accounts if account.connection_id == connection.id
                 ],
             )
             for connection in connections
         ],
+        own_accounts=[out(account) for account in accounts if account.connection_id is None],
     )
 
 
@@ -177,6 +213,22 @@ def end_bank_access(connection: BankConnection) -> None:
             raise _bank_unavailable(error) from None
 
 
+def keep_goal_balances(db: Session, user_id: uuid.UUID, accounts: ColumnElement[bool]) -> None:
+    """Goals outlive the account they follow, so they keep its last balance."""
+    db.execute(
+        update(Goal)
+        .where(
+            Goal.account_id == Account.id,
+            Goal.user_id == user_id,
+            Account.user_id == user_id,
+            accounts,
+            Account.current_balance.is_not(None),
+        )
+        .values(saved=func.greatest(Account.current_balance, 0))
+        .execution_options(synchronize_session=False)
+    )
+
+
 @router.delete("/{connection_id}", status_code=204)
 def disconnect(connection_id: uuid.UUID, user: CurrentUser) -> None:
     """Revoke access at the bank, then delete the connection and everything from it."""
@@ -184,16 +236,9 @@ def disconnect(connection_id: uuid.UUID, user: CurrentUser) -> None:
         connection = _find(db, user.id, connection_id)
     end_bank_access(connection)
     with user_session(user.id) as db:
-        # Goals outlive the account they follow, so they keep its last balance.
-        db.execute(
-            update(Goal)
-            .where(
-                Goal.account_id == Account.id,
-                Goal.user_id == user.id,
-                Account.connection_id == connection_id,
-                Account.current_balance.is_not(None),
-            )
-            .values(saved=func.greatest(Account.current_balance, 0))
-            .execution_options(synchronize_session=False)
-        )
+        lock(db, user.id)
+        keep_goal_balances(db, user.id, Account.connection_id == connection_id)
         db.delete(_find(db, user.id, connection_id))
+        db.flush()
+        # A line that was matched with one of these transactions counts by itself again.
+        rematch(db, user.id)

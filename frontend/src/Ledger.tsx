@@ -4,11 +4,12 @@ import type { Transaction } from "./api";
 import { CategoryForm } from "./CategoryForm";
 import { barLength, category, day, groupByDay, signedMoney } from "./format";
 import { CategoryIcon } from "./icons";
+import { hasMatch, isSettled, MatchForm, matchText } from "./MatchForm";
 
-type Props = { transactions: Transaction[]; showAccount: boolean; editable?: boolean };
+type Props = { transactions: Transaction[]; editable?: boolean };
 
 /** Transactions by day, with money out drawn left of one centre line and money in right. */
-export function Ledger({ transactions, showAccount, editable = false }: Props) {
+export function Ledger({ transactions, editable = false }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const largest = Math.max(0, ...transactions.map((item) => Math.abs(Number(item.amount))));
   return (
@@ -29,7 +30,6 @@ export function Ledger({ transactions, showAccount, editable = false }: Props) {
                   key={item.id}
                   item={item}
                   largest={largest}
-                  showAccount={showAccount}
                   editing={editing === item.id}
                   onEdit={editable ? (open) => setEditing(open ? item.id : null) : undefined}
                 />
@@ -45,43 +45,58 @@ export function Ledger({ transactions, showAccount, editable = false }: Props) {
 type RowProps = {
   item: Transaction;
   largest: number;
-  showAccount: boolean;
   editing: boolean;
   onEdit?: (open: boolean) => void;
 };
 
-function Row({ item, largest, showAccount, editing, onEdit }: RowProps) {
+function Row({ item, largest, editing, onEdit }: RowProps) {
   const moneyIn = Number(item.amount) < 0;
+  const settled = isSettled(item);
+  const label = settled ? matchText(item) : category(item.category);
+  const paidFrom =
+    item.match?.this_counts && item.match.status !== "unsure" && item.match.status !== "rejected"
+      ? item.match.account_name
+      : item.paid_from;
+  // A matched line already says why it doesn't count.
+  const notCounted = item.kind === "not_counted" && !settled;
   const style = { "--bar": `${barLength(item.amount, largest)}%` } as CSSProperties;
   return (
     <li className="row">
-      <CategoryIcon name={item.category} />
+      <CategoryIcon name={settled ? "TRANSFER" : item.category} />
       <div className="row-text">
         <p className="row-name">
           {item.name}
           {item.pending && <span className="tag">Pending</span>}
+          {item.match?.status === "unsure" && <span className="tag tag-check">Same money?</span>}
         </p>
         <p className="hint">
           {onEdit ? (
             <button
               className="category-button"
               aria-expanded={editing}
-              aria-label={`${category(item.category)}, change the category of ${item.name}`}
+              aria-label={`${label}, change ${settled ? "the match" : "the category"} of ${item.name}`}
               onClick={() => onEdit(!editing)}
             >
-              {category(item.category)}
+              {label}
             </button>
           ) : (
-            category(item.category)
+            label
           )}
-          {showAccount && `, ${item.account_name}`}
+          {settled && item.match.kind === "transfer" ? "" : `, ${settled ? "paid from " : ""}${item.account_name}`}
+          {paidFrom && `, paid from ${paidFrom}`}
+          {(settled || notCounted) && ", not counted"}
         </p>
       </div>
       <div className={moneyIn ? "bar bar-in" : "bar bar-out"} style={style} aria-hidden="true" />
       <p className={moneyIn ? "row-amount row-amount-in" : "row-amount"}>
         {signedMoney(item.amount, item.currency)}
       </p>
-      {editing && onEdit && <CategoryForm item={item} onDone={() => onEdit(false)} />}
+      {editing && onEdit && hasMatch(item) && (
+        <MatchForm item={item} onDone={() => onEdit(false)} />
+      )}
+      {editing && onEdit && !settled && (
+        <CategoryForm item={item} onDone={() => onEdit(false)} />
+      )}
     </li>
   );
 }

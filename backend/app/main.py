@@ -10,11 +10,13 @@ from app.db import system_session
 from app.queue import get_redis
 from app.routes import (
     account,
+    accounts,
     auth,
     budgets,
     connections,
     demo,
     goals,
+    matches,
     outlook,
     reports,
     transactions,
@@ -33,6 +35,8 @@ app.include_router(auth.router)
 app.include_router(account.router)
 app.include_router(demo.router)
 app.include_router(connections.router)
+app.include_router(accounts.router)
+app.include_router(matches.router)
 app.include_router(transactions.router)
 app.include_router(reports.router)
 app.include_router(outlook.router)

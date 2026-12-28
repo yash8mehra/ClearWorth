@@ -13,7 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.balances import AccountHistory, daily_balances, is_plausible
-from app.categories import COUNTED_ACCOUNTS, category_name, kind
+from app.categories import COUNTED_ACCOUNTS, category_name, kind, paid_elsewhere
 from app.db import user_session
 from app.forecast import (
     MONTHS_NEEDED,
@@ -23,10 +23,11 @@ from app.forecast import (
     Spending,
     full_months,
 )
-from app.models import Account, BankConnection, Budget, Transaction
+from app.models import Account, BankConnection, Budget, Match, Transaction
 from app.recurring import Charge, find_paydays, find_recurring, upcoming
 from app.routes.auth import CurrentUser
 from app.routes.reports import ZERO, Today, main_currency
+from app.scope import Scope, ScopeQuery
 from app.tips import find_tips
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
@@ -51,11 +52,12 @@ class PointOut(Out):
 
 
 class LeftOutOut(Out):
+    account_id: uuid.UUID
     name: str
     mask: str | None
     balance: Decimal | None
-    # type: not a bank account or card. currency: in another currency. history: its
-    # transactions don't add up to its balance.
+    # type: not a bank account or card. unknown: nobody said what is in it. currency: in another
+    # currency. history: its transactions don't add up to its balance.
     reason: str
 
 
@@ -64,7 +66,7 @@ class BalancesOut(Out):
     # Oldest first, one for each day.
     points: list[PointOut]
     left_out: list[LeftOutOut]
-    # The bank whose shorter history decides where the graph starts, if there is one.
+    # The bank or account whose shorter history decides where the graph starts, if there is one.
     starts_with: str | None
 
 
@@ -99,7 +101,7 @@ class ForecastOut(Out):
     full_months: int
     months_needed: int
     history_start: dt.date | None
-    # The bank whose history is the shortest, when there are several.
+    # The bank or account whose history is the shortest, when there are several.
     starts_with: str | None
     # These are empty until there is enough history.
     # Spent this month until now, and what it is likely to reach.
@@ -118,7 +120,8 @@ class BillDueOut(Out):
     category: str
     amount: Decimal
     varies: bool
-    # False for bills on a credit card, which leave checking later as part of its payment.
+    # Also when a payment app takes it from there. False for bills on a credit card, which leave
+    # checking later as part of its payment.
     from_checking: bool
 
 
@@ -168,6 +171,7 @@ class TipsOut(Out):
 
 @dataclass(frozen=True)
 class Row:
+    id: uuid.UUID
     account_id: uuid.UUID
     date: dt.date
     name: str
@@ -175,6 +179,8 @@ class Row:
     category: str
     kind: str
     pending: bool
+    # A card or another bank paid for it, so this account's balance never moved.
+    paid_elsewhere: bool
 
 
 @dataclass(frozen=True)
@@ -183,14 +189,16 @@ class History:
     accounts: list[Account]
     # In the main currency only.
     rows: list[Row]
-    # The first day that every connected bank covers.
+    # The first day that every bank and every added account covers.
     start: dt.date | None
     starts_with: str | None
 
 
-def _load(db: Session, user_id: uuid.UUID, today: dt.date) -> History:
+def _load(db: Session, user_id: uuid.UUID, today: dt.date, scope: ScopeQuery) -> History:
     accounts = db.scalars(
-        select(Account).where(Account.user_id == user_id).order_by(Account.name)
+        select(Account)
+        .where(Account.user_id == user_id, Account.id.in_(scope.accounts(user_id)))
+        .order_by(Account.name, Account.id)
     ).all()
     banks = dict(
         db.execute(
@@ -201,6 +209,7 @@ def _load(db: Session, user_id: uuid.UUID, today: dt.date) -> History:
     )
     found = db.execute(
         select(
+            Transaction.id,
             Transaction.account_id,
             Transaction.date,
             func.coalesce(Transaction.merchant_name, Transaction.name).label("name"),
@@ -208,10 +217,12 @@ def _load(db: Session, user_id: uuid.UUID, today: dt.date) -> History:
             category_name().label("category"),
             kind().label("kind"),
             Transaction.pending,
+            paid_elsewhere().label("paid_elsewhere"),
             Transaction.currency,
         )
         .where(
             Transaction.user_id == user_id,
+            Transaction.account_id.in_(scope.accounts(user_id)),
             Transaction.date >= today - dt.timedelta(days=HISTORY_DAYS),
         )
         .order_by(Transaction.date)
@@ -219,7 +230,9 @@ def _load(db: Session, user_id: uuid.UUID, today: dt.date) -> History:
     currency = main_currency(Counter(row.currency for row in found))
     rows = [Row(*row[:-1]) for row in found if row.currency == currency]
 
-    bank_of = {account.id: account.connection_id for account in accounts}
+    # An added account has a history of its own. A bank gives all of its accounts at once.
+    bank_of = {account.id: account.connection_id or account.id for account in accounts}
+    banks |= {account.id: account.name for account in accounts if not account.connection_id}
     first: dict[uuid.UUID, dt.date] = {}
     for row in rows:
         first.setdefault(bank_of[row.account_id], row.date)
@@ -242,13 +255,15 @@ def _balances(
     )
     for row in history.rows:
         # Banks leave pending transactions out of the balance.
-        if not row.pending:
+        if not row.pending and not row.paid_elsewhere:
             out_by_day[row.account_id][row.date] += row.amount
 
     found, left_out = {}, {}
     for account in history.accounts:
-        if account.type not in COUNTED_ACCOUNTS or account.current_balance is None:
+        if account.type not in COUNTED_ACCOUNTS:
             left_out[account] = "type"
+        elif account.current_balance is None:
+            left_out[account] = "unknown"
         elif account.currency != history.currency or history.start is None:
             left_out[account] = "currency"
         else:
@@ -269,18 +284,14 @@ def _balances(
 
 
 @router.get("/balances")
-def balances(user: CurrentUser, today: Today, account_id: uuid.UUID | None = None) -> BalancesOut:
+def balances(user: CurrentUser, today: Today, scope: Scope) -> BalancesOut:
     with user_session(user.id) as db:
-        history = _load(db, user.id, today)
+        history = _load(db, user.id, today, scope)
         found, left_out = _balances(history, today)
-    if account_id:
-        found = {account: days for account, days in found.items() if account.id == account_id}
 
     income: defaultdict[dt.date, Decimal] = defaultdict(lambda: ZERO)
     spending: defaultdict[dt.date, Decimal] = defaultdict(lambda: ZERO)
     for row in history.rows:
-        if account_id and row.account_id != account_id:
-            continue
         if row.kind == "income":
             income[row.date] -= row.amount
         elif row.kind == "spending":
@@ -305,6 +316,7 @@ def balances(user: CurrentUser, today: Today, account_id: uuid.UUID | None = Non
         points=points,
         left_out=[
             LeftOutOut(
+                account_id=account.id,
                 name=account.name,
                 mask=account.mask,
                 balance=account.current_balance,
@@ -332,9 +344,9 @@ def _past(predictions: Sequence[PastPrediction]) -> list[PastPredictionOut]:
 
 
 @router.get("/forecast")
-def forecast(user: CurrentUser, today: Today) -> ForecastOut:
+def forecast(user: CurrentUser, today: Today, scope: Scope) -> ForecastOut:
     with user_session(user.id) as db:
-        history = _load(db, user.id, today)
+        history = _load(db, user.id, today, scope)
         found, _ = _balances(history, today)
     spending = _spending(history, today)
     count = len(full_months(history.start, today)) if history.start else 0
@@ -347,7 +359,7 @@ def forecast(user: CurrentUser, today: Today) -> ForecastOut:
             [
                 Flow(row.date, row.name, row.amount, row.kind)
                 for row in history.rows
-                if row.account_id in ids and not row.pending
+                if row.account_id in ids and not row.pending and not row.paid_elsewhere
             ],
             sum(
                 (d[today] if a.type == "depository" else -d[today] for a, d in found.items()), ZERO
@@ -419,21 +431,49 @@ def _card_payments(
     return sorted(found, key=lambda item: (item.date, item.name))
 
 
+def _paid_from_checking(
+    db: Session, user_id: uuid.UUID, history: History, checking: Collection[uuid.UUID]
+) -> set[uuid.UUID]:
+    """Transactions whose money left a checking account, also the ones listed by a payment app
+    that took it from there. The bank's own line is then a duplicate or a transfer."""
+    rows = {row.id: row for row in history.rows}
+    found = {row.id for row in history.rows if row.account_id in checking}
+    pairs = db.execute(
+        select(Match.kind, Match.first_id, Match.second_id).where(
+            Match.user_id == user_id, Match.status.in_(["sure", "confirmed"])
+        )
+    ).all()
+    # What an app took from the bank, as (account, amount) with the days it did.
+    taken: defaultdict[tuple, list[dt.date]] = defaultdict(list)
+    for pair in pairs:
+        if pair.first_id not in found or pair.second_id not in rows:
+            continue
+        other = rows[pair.second_id]
+        if pair.kind == "duplicate":
+            found.add(other.id)
+        elif other.account_id not in checking:
+            taken[other.account_id, -other.amount].append(other.date)
+    for row in history.rows:
+        days = taken.get((row.account_id, row.amount), [])
+        if row.kind == "spending" and any(abs((row.date - day).days) <= 1 for day in days):
+            found.add(row.id)
+    return found
+
+
 @router.get("/upcoming")
-def upcoming_bills(user: CurrentUser, today: Today) -> UpcomingOut:
+def upcoming_bills(user: CurrentUser, today: Today, scope: Scope) -> UpcomingOut:
     with user_session(user.id) as db:
-        history = _load(db, user.id, today)
+        history = _load(db, user.id, today, scope)
+        checking = {
+            account.id: account.current_balance
+            for account in history.accounts
+            if account.subtype == "checking"
+            and account.currency == history.currency
+            and account.current_balance is not None
+        }
+        paid = _paid_from_checking(db, user.id, history, checking)
     until = today + dt.timedelta(days=UPCOMING_DAYS)
-    checking = {
-        account.id: account.current_balance
-        for account in history.accounts
-        if account.subtype == "checking"
-        and account.currency == history.currency
-        and account.current_balance is not None
-    }
-    from_checking = {
-        (row.date, row.name, row.amount) for row in history.rows if row.account_id in checking
-    }
+    from_checking = {(row.date, row.name, row.amount) for row in history.rows if row.id in paid}
     spending = _spending(history, today)
     due = sorted(
         (
@@ -497,13 +537,16 @@ def upcoming_bills(user: CurrentUser, today: Today) -> UpcomingOut:
 
 
 @router.get("/tips")
-def tips(user: CurrentUser, today: Today) -> TipsOut:
+def tips(user: CurrentUser, today: Today, scope: Scope) -> TipsOut:
     with user_session(user.id) as db:
-        history = _load(db, user.id, today)
+        history = _load(db, user.id, today, scope)
         budgets = {
             budget.category: budget.monthly_limit
             for budget in db.scalars(select(Budget).where(Budget.user_id == user.id))
         }
+        # A budget is for everything someone spends, so a part of it says nothing about it.
+        if not scope.everything:
+            budgets = {}
     spending = _spending(history, today)
     found = find_tips(spending, budgets) if spending else []
     return TipsOut(currency=history.currency, tips=[TipOut.model_validate(tip) for tip in found])

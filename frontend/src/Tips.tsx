@@ -5,10 +5,15 @@ import { Link } from "react-router";
 import { api, BANK_DATA, type Tip } from "./api";
 import { category, dayOfYear, money, thisMonth } from "./format";
 import { CategoryIcon, ICON } from "./icons";
+import { useScope } from "./scope";
 
 /** Things worth acting on, each with the numbers it comes from. */
 export function Tips() {
-  const query = useQuery({ queryKey: [BANK_DATA, "tips"], queryFn: api.tips });
+  const { scope } = useScope();
+  const query = useQuery({
+    queryKey: [BANK_DATA, "tips", scope],
+    queryFn: () => api.tips(scope),
+  });
   const { tips, currency } = query.data ?? { tips: [], currency: null };
 
   return (
@@ -76,15 +81,16 @@ const COMPARED = {
 function TipRow({ tip, show }: { tip: Tip; show: (value: string) => string }) {
   const [title, detail] = words(tip, show);
   const [before, after] = COMPARED[tip.kind];
-  const link = tip.name
-    ? `/transactions?${new URLSearchParams({ search: tip.name })}`
-    : `/transactions?${new URLSearchParams({ category: tip.category, month: thisMonth() })}`;
+  const { link } = useScope();
+  const values: Record<string, string> = tip.name
+    ? { search: tip.name }
+    : { category: tip.category, month: thisMonth() };
   return (
     <li className="tip">
       <CategoryIcon name={tip.category} />
       <div>
         <p className="row-title">
-          <Link to={link}>{title}</Link>
+          <Link to={link("/transactions", values)}>{title}</Link>
         </p>
         <p className="hint">{detail}</p>
         <p className="tip-numbers">

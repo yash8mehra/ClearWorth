@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { region, signUpWithBank } from "./helpers";
 
-const PAGES = ["/", "/spending", "/forecast", "/what-if", "/goals", "/transactions", "/account"];
+const PAGES = ["/", "/spending", "/forecast", "/what-if", "/goals", "/transactions", "/accounts", "/account"];
 
 test("no page breaks the content policy or logs an error", async ({ page }) => {
   const problems: string[] = [];

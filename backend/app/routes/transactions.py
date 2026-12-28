@@ -4,21 +4,39 @@ import io
 import uuid
 from collections.abc import Iterator
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import Select, delete, func, or_, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
 
-from app.categories import OWN_CATEGORIES, category_name, kind
+from app.categories import OWN_CATEGORIES, category_name, kind, matched
 from app.db import user_session
 from app.fields import PlainText
-from app.models import Account, CategoryRule, Transaction
+from app.matching import lock, rematch
+from app.models import Account, CategoryRule, Match, Transaction
 from app.routes.auth import CurrentUser
+from app.scope import Scope
 
 router = APIRouter(prefix="/api/transactions", tags=["transactions"])
+
+
+class MatchedOut(BaseModel):
+    """The transaction in another account that this one belongs with."""
+
+    id: uuid.UUID
+    # transfer or duplicate
+    kind: str
+    # sure, unsure, confirmed or rejected. Only sure and confirmed change what counts.
+    status: str
+    account_name: str
+    name: str
+    date: dt.date
+    # True for the line of a duplicate that is the one that counts.
+    this_counts: bool
 
 
 class TransactionOut(BaseModel):
@@ -34,10 +52,25 @@ class TransactionOut(BaseModel):
     category: str | None
     bank_category: str | None
     pending: bool
+    # income, spending or not_counted, exactly as the reports count it.
+    kind: str
+    # What the bank or file calls it, when that says more than the name.
+    description: str | None
+    paid_from: str | None
+    match: MatchedOut | None
+
+
+class SumOut(BaseModel):
+    currency: str | None
+    count: int
+    money_in: Decimal
+    money_out: Decimal
 
 
 class PageOut(BaseModel):
     transactions: list[TransactionOut]
+    # Everything that fits the filters, on all pages together. Only on the first page.
+    sums: list[SumOut]
     # Pass both back to get the next page. Null on the last page.
     next_date: dt.date | None
     next_id: uuid.UUID | None
@@ -63,21 +96,26 @@ class Filters:
 
     def __init__(
         self,
-        account_id: uuid.UUID | None = None,
+        scope: Scope,
         search: Annotated[PlainText, Query(max_length=100)] = "",
         category: Annotated[PlainText | None, Query(max_length=60)] = None,
         first_date: dt.date | None = None,
         last_date: dt.date | None = None,
+        kind: Literal["income", "spending", "not_counted"] | None = None,
     ) -> None:
-        self.account_id = account_id
+        self.scope = scope
+        self.kind = kind
         self.search = search.strip()
         self.category = category
         self.first_date = first_date
         self.last_date = last_date
 
-    def apply(self, query: Select) -> Select:
-        if self.account_id:
-            query = query.where(Transaction.account_id == self.account_id)
+    def apply(self, query: Select, user_id: uuid.UUID) -> Select:
+        query = query.where(Transaction.user_id == user_id)
+        if not self.scope.everything:
+            query = query.where(Transaction.account_id.in_(self.scope.accounts(user_id)))
+        if self.kind:
+            query = query.where(kind() == self.kind)
         if self.search:
             query = query.where(
                 or_(
@@ -95,6 +133,47 @@ class Filters:
         return query
 
 
+SUMS = (
+    select(
+        Transaction.currency,
+        func.count().label("count"),
+        func.coalesce(-func.sum(Transaction.amount).filter(Transaction.amount < 0), 0).label(
+            "money_in"
+        ),
+        func.coalesce(func.sum(Transaction.amount).filter(Transaction.amount > 0), 0).label(
+            "money_out"
+        ),
+    )
+    .group_by(Transaction.currency)
+    .order_by(func.count().desc(), Transaction.currency)
+)
+
+
+def _matches(db: Session, user_id: uuid.UUID, ids: list[uuid.UUID]) -> dict[uuid.UUID, MatchedOut]:
+    found = {}
+    for this, other in ((Match.first_id, Match.second_id), (Match.second_id, Match.first_id)):
+        rows = db.execute(
+            select(Match, this, Transaction, Account.name)
+            .join(Transaction, Transaction.id == other)
+            .join(Account, Account.id == Transaction.account_id)
+            .where(Match.user_id == user_id, this.in_(ids))
+        )
+        for match, item_id, item, account_name in rows:
+            # A pair that was kept apart matters less than one that is still open or settled.
+            if item_id in found and match.status == "rejected":
+                continue
+            found[item_id] = MatchedOut(
+                id=match.id,
+                kind=match.kind,
+                status=match.status,
+                account_name=account_name,
+                name=item.merchant_name or item.name,
+                date=item.date,
+                this_counts=match.kind == "duplicate" and item_id == match.second_id,
+            )
+    return found
+
+
 @router.get("")
 def list_transactions(
     user: CurrentUser,
@@ -106,19 +185,20 @@ def list_transactions(
     """Newest first. Pages continue from the last row seen instead of using an offset, so
     transactions that sync in between requests can't shift or repeat rows."""
     query = (
-        select(Transaction, Account.name)
+        select(Transaction, Account.name, kind())
         .join(Account, Account.id == Transaction.account_id)
-        .where(Transaction.user_id == user.id)
         .order_by(Transaction.date.desc(), Transaction.id.desc())
         .limit(limit + 1)
     )
-    query = filters.apply(query)
+    query = filters.apply(query, user.id)
     if before_date and before_id:
         query = query.where(tuple_(Transaction.date, Transaction.id) < (before_date, before_id))
 
     with user_session(user.id) as db:
         rows = db.execute(query).all()
-    page = rows[:limit]
+        page = rows[:limit]
+        matches = _matches(db, user.id, [item.id for item, *_ in page])
+        sums = [] if before_date else db.execute(filters.apply(SUMS, user.id)).all()
     last = page[-1][0] if len(rows) > limit else None
     return PageOut(
         transactions=[
@@ -133,9 +213,14 @@ def list_transactions(
                 category=item.own_category or item.category,
                 bank_category=item.category,
                 pending=item.pending,
+                kind=counted_as,
+                description=item.name if item.name != item.merchant_name else None,
+                paid_from=item.paid_from,
+                match=matches.get(item.id),
             )
-            for item, account_name in page
+            for item, account_name, counted_as in page
         ],
+        sums=[SumOut.model_validate(row, from_attributes=True) for row in sums],
         next_date=last.date if last else None,
         next_id=last.id if last else None,
     )
@@ -156,19 +241,32 @@ def _safe_cell(text: str) -> str:
 def export(user: CurrentUser, filters: Annotated[Filters, Depends()]) -> StreamingResponse:
     """The same transactions as the list, all of them, as a CSV file."""
     query = filters.apply(
-        select(Transaction, Account.name)
+        select(Transaction, Account.name, Account.purpose, kind())
         .join(Account, Account.id == Transaction.account_id)
-        .where(Transaction.user_id == user.id)
-        .order_by(Transaction.date.desc(), Transaction.id.desc())
+        .order_by(Transaction.date.desc(), Transaction.id.desc()),
+        user.id,
     )
 
     def lines() -> Iterator[str]:
         buffer = io.StringIO()
         writer = csv.writer(buffer)
         # Money in is positive here, which is what people expect in a spreadsheet.
-        writer.writerow(["Date", "Name", "Amount", "Currency", "Category", "Account", "Pending"])
+        writer.writerow(
+            [
+                "Date",
+                "Name",
+                "Amount",
+                "Currency",
+                "Category",
+                "Account",
+                "Pending",
+                "Purpose",
+                "Counted as",
+            ]
+        )
         with user_session(user.id) as db:
-            for item, account_name in db.execute(query.execution_options(yield_per=500)):
+            rows = db.execute(query.execution_options(yield_per=500))
+            for item, account_name, purpose, counted_as in rows:
                 writer.writerow(
                     [
                         item.date.isoformat(),
@@ -178,6 +276,8 @@ def export(user: CurrentUser, filters: Annotated[Filters, Depends()]) -> Streami
                         item.own_category or item.category or "",
                         _safe_cell(account_name),
                         "yes" if item.pending else "no",
+                        purpose,
+                        counted_as.replace("_", " "),
                     ]
                 )
                 yield buffer.getvalue()
@@ -197,6 +297,7 @@ def set_category(transaction_id: uuid.UUID, body: CategoryIn, user: CurrentUser)
     if body.category is not None and body.category not in OWN_CATEGORIES:
         raise HTTPException(422, "Pick a category from the list.")
     with user_session(user.id) as db:
+        lock(db, user.id)
         item = db.scalar(
             select(Transaction).where(
                 Transaction.id == transaction_id, Transaction.user_id == user.id
@@ -204,8 +305,19 @@ def set_category(transaction_id: uuid.UUID, body: CategoryIn, user: CurrentUser)
         )
         if item is None:
             raise HTTPException(404, "Transaction not found.")
+        # Its match decides that it doesn't count, so a category would look saved and do nothing.
+        if body.category is not None and db.scalar(
+            select(Transaction.id).where(Transaction.id == item.id, Transaction.id.in_(matched()))
+        ):
+            raise HTTPException(
+                409,
+                "This is matched with a transaction in another account. Say that they aren't the "
+                "same first, and then pick a category.",
+            )
         if not body.whole_merchant:
             item.own_category = body.category
+            db.flush()
+            rematch(db, user.id)
             return ChangedOut(changed=1)
 
         merchant = item.merchant_name or item.name
@@ -244,4 +356,6 @@ def set_category(transaction_id: uuid.UUID, body: CategoryIn, user: CurrentUser)
             )
             .values(own_category=body.category)
         )
+        # Calling something a transfer can be what a match was waiting for.
+        rematch(db, user.id)
         return ChangedOut(changed=result.rowcount)

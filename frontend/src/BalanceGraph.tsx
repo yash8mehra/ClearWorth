@@ -1,10 +1,12 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useState } from "react";
 
-import { type Account, api, BANK_DATA, type BalancePoint, type Forecast } from "./api";
+import { api, BANK_DATA, type BalancePoint, type Forecast } from "./api";
 import { type Flow, flows } from "./chart";
 import { FlowBars } from "./FlowBars";
 import { money, monthName, roundMoney, shortDate, shortMonth } from "./format";
+import { counts, inScope, useScope } from "./scope";
+import { ScopeSelect } from "./ScopeBar";
 import { useWidth } from "./useWidth";
 import { type Level, Water } from "./Water";
 
@@ -18,17 +20,15 @@ const RANGES = [
 
 const net = (point: BalancePoint) => Number(point.cash) - Number(point.owed);
 
-type Props = { accounts: Account[]; syncing: boolean; forecast: Forecast | undefined };
+type Props = { syncing: boolean; forecast: Forecast | undefined };
 
-export function BalanceGraph({ accounts, syncing, forecast }: Props) {
+export function BalanceGraph({ syncing, forecast }: Props) {
   const [measure, setMeasure] = useState<"balance" | "flow">("balance");
   const [range, setRange] = useState("6M");
-  const [accountId, setAccountId] = useState<string | null>(null);
-  // Disconnecting a bank can remove the account that was picked.
-  const account = accounts.find((item) => item.id === accountId) ?? null;
+  const { scope, picked, account, accounts } = useScope();
   const balances = useQuery({
-    queryKey: [BANK_DATA, "balances", account?.id ?? null],
-    queryFn: () => api.balances(account?.id ?? null),
+    queryKey: [BANK_DATA, "balances", scope],
+    queryFn: () => api.balances(scope),
     placeholderData: keepPreviousData,
   });
 
@@ -37,11 +37,9 @@ export function BalanceGraph({ accounts, syncing, forecast }: Props) {
   const days = RANGES.find((item) => item.name === range)!.days;
   const points = all.slice(-days);
   // Loans and accounts in another currency have no balance to draw.
-  const pickable = accounts.filter((item) => item.type === "depository" || item.type === "credit");
+  const wanted = accounts.filter((item) => counts(item) && inScope(item, scope));
   const missing = data?.left_out.filter((item) => item.reason !== "type") ?? [];
-  const drawn = (account ? [account] : pickable).some(
-    ({ name, mask }) => !missing.some((item) => item.name === name && item.mask === mask),
-  );
+  const drawn = wanted.some(({ id }) => !missing.some((item) => item.account_id === id));
   const last = all.at(-1);
   const first = points[0];
   const owesOnly = account?.type === "credit";
@@ -64,23 +62,25 @@ export function BalanceGraph({ accounts, syncing, forecast }: Props) {
       <Message loading={syncing}>
         {syncing
           ? "Getting your transactions from the bank. This can take a minute."
-          : "There are no transactions yet, so there is nothing to draw. New ones appear here after the bank reports them."}
+          : "There are no transactions yet, so there is nothing to draw. They appear here once your bank reports some, or you add a file on the Accounts page."}
       </Message>
     );
   } else if (measure === "balance" && !drawn) {
     body = (
       <Message>
-        {account
-          ? `The transactions for ${account.name} don't add up to its balance, so its past would be a guess.`
-          : "None of your accounts have transactions that add up to their balance, so its past would be a guess."}
+        {missing.length > 0 && missing.every((item) => item.reason === "unknown")
+          ? "To see a balance here, fill in what is in the account on the Accounts page."
+          : account
+            ? `The transactions for ${account.name} don't add up to its balance, so its past would be a guess.`
+            : "None of your accounts have transactions that add up to their balance, so its past would be a guess."}
       </Message>
     );
   } else if (measure === "balance") {
-    // Predictions are for all accounts together.
-    const ahead = account ? [] : (forecast?.balance ?? []);
+    // What is owed on one card has no prediction. The rest is about the same accounts as the graph.
+    const ahead = owesOnly ? [] : (forecast?.balance ?? []);
     body = (
       <BalancePlot
-        key={`${range} ${account?.id}`}
+        key={`${range} ${picked}`}
         points={points}
         ahead={ahead}
         currency={data!.currency}
@@ -90,7 +90,7 @@ export function BalanceGraph({ accounts, syncing, forecast }: Props) {
   } else {
     body = (
       <FlowPlot
-        key={`${range} ${account?.id}`}
+        key={`${range} ${picked}`}
         points={points}
         by={days > 100 ? "month" : "week"}
         currency={data!.currency}
@@ -115,7 +115,9 @@ export function BalanceGraph({ accounts, syncing, forecast }: Props) {
                 ? `Owed on ${account.name}`
                 : account
                   ? account.name
-                  : "Balance"}
+                  : scope.purpose
+                    ? `${scope.purpose === "business" ? "Business" : "Personal"} balance`
+                    : "Balance"}
           </h1>
           {last && measure === "balance" && drawn && (
             <>
@@ -167,20 +169,7 @@ export function BalanceGraph({ accounts, syncing, forecast }: Props) {
               </button>
             ))}
           </div>
-          {pickable.length > 1 && (
-            <select
-              aria-label="Account"
-              value={account?.id ?? ""}
-              onChange={(event) => setAccountId(event.target.value || null)}
-            >
-              <option value="">All accounts</option>
-              {pickable.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name} {item.mask}
-                </option>
-              ))}
-            </select>
-          )}
+          <ScopeSelect />
         </div>
       </div>
 
@@ -199,7 +188,7 @@ export function BalanceGraph({ accounts, syncing, forecast }: Props) {
               {missing.map((item) => `${item.name} (${reasonText[item.reason]})`).join(", ")}.
             </p>
           )}
-          {data.starts_with && range === "All" && (
+          {data.starts_with && points.length === all.length && (
             <p>
               Starts on {shortDate(all[0]!.date)}, where the history from {data.starts_with} begins.
             </p>
@@ -215,6 +204,7 @@ const reasonText = {
   history: "its transactions don't add up to its balance",
   currency: "in another currency",
   type: "not a bank account or card",
+  unknown: "its balance isn't filled in",
 };
 
 function Message({ children, loading = false }: { children: ReactNode; loading?: boolean }) {
