@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import { newEmail, PASSWORD, region, signUp, signUpWithBank, skipBankSignIn } from "./helpers";
 
@@ -58,11 +58,18 @@ test("sign-up refuses a short password and an email that is taken", async ({ pag
   );
 });
 
+/** Logging out loads the site afresh, which would undo or cut off a next step that came too soon. */
+async function logOut(page: Page) {
+  const reloaded = page.waitForEvent("load");
+  await page.getByRole("button", { name: "Log out" }).click();
+  await reloaded;
+  await expect(page).toHaveURL("/login");
+}
+
 test("logs in with the right password only, and logs out for good", async ({ page, context }) => {
   const email = await signUp(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Log out" }).click();
-  await expect(page).toHaveURL("/login");
+  await logOut(page);
 
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("not my password");
@@ -74,8 +81,7 @@ test("logs in with the right password only, and logs out for good", async ({ pag
 
   const [cookie] = await context.cookies();
   expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Lax" });
-  await page.getByRole("button", { name: "Log out" }).click();
-  await expect(page).toHaveURL("/login");
+  await logOut(page);
   // The old cookie is dead on the server too, not only gone from the browser.
   await context.addCookies([cookie!]);
   await page.goto("/goals");
@@ -119,7 +125,7 @@ test("changes the password, which logs out everywhere else", async ({ page, brow
   await expect(page.getByText("Your password was changed.")).toBeVisible();
 
   await page.reload();
-  await expect(page.getByText(email)).toBeVisible();
+  await expect(region(page, "Logged in as").getByText(email)).toBeVisible();
   await other.goto("/account");
   await expect(other).toHaveURL("/login");
   expect((await login(PASSWORD)).status()).toBe(401);
